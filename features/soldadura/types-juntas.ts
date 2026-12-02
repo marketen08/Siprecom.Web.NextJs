@@ -18,9 +18,17 @@ export const TIPO_LINEA_LABEL: Record<TipoLinea, string> = {
   [TipoLinea.Recipiente]: "Recipiente",
 }
 
-export enum UbicacionJunta {
-  Prefabricado = 0,
-  Obra = 1,
+/** De dónde sale la junta. */
+export enum OrigenJunta {
+  Nueva = 0,
+  Corte = 1,
+  Ingenieria = 2,
+}
+
+export const ORIGEN_JUNTA_LABEL: Record<OrigenJunta, string> = {
+  [OrigenJunta.Nueva]: "Nueva",
+  [OrigenJunta.Corte]: "Corte",
+  [OrigenJunta.Ingenieria]: "Ingeniería",
 }
 
 export enum EstadoJunta {
@@ -68,6 +76,7 @@ export enum ResultadoHabilitacion {
 }
 
 export enum TipoPieza {
+  /** Obsoleto: los spools tienen su propia tabla. Se conserva para no renumerar. */
   Spool = 0,
   Tubo = 1,
   Niple = 2,
@@ -97,7 +106,6 @@ export interface LineaWrite {
   codigo: string
   descripcion?: string | null
   claseId?: string | null
-  isometrico?: string | null
   elementoId?: string | null
 }
 
@@ -105,6 +113,8 @@ export interface Linea extends LineaWrite {
   id: string
   claseCodigo: string | null
   elementoTag: string | null
+  /** Códigos de sus hojas de isométrico. */
+  isometricos: string[]
   juntas: number
   soldadas: number
 }
@@ -164,17 +174,20 @@ export interface JuntaSoldador extends JuntaSoldadorWrite {
 }
 
 export interface JuntaWrite {
-  lineaId: string
-  isometrico?: string | null
-  hoja?: string | null
-  revisionIsometrico?: string | null
-  numero: string
+  /** La hoja. La línea sale de ella. */
+  isometricoId: string
+  /** 1 a 999. Vacío al crear = el siguiente libre de la hoja. Al editar no cambia. */
+  numero?: number | null
+  origen: OrigenJunta
   tipoJunta?: string | null
+  subtipo?: string | null
+  lugar?: string | null
+  spoolId?: string | null
+  testPackId?: string | null
   diametro?: number | null
   schedule?: string | null
   espesor?: number | null
   material?: string | null
-  ubicacion: UbicacionJunta
   progresiva?: string | null
   claseId?: string | null
   wpsId?: string | null
@@ -191,16 +204,22 @@ export interface Junta {
   lineaId: string
   lineaCodigo: string
   identificacion: string
-  isometrico: string | null
-  hoja: string | null
+  isometricoId: string
+  isometricoCodigo: string | null
   revisionIsometrico: string | null
-  numero: string
+  numero: number
+  origen: OrigenJunta
   tipoJunta: string | null
+  subtipo: string | null
+  lugar: string | null
+  spoolId: string | null
+  spoolCodigo: string | null
+  testPackId: string | null
+  testPackCodigo: string | null
   diametro: number | null
   schedule: string | null
   espesor: number | null
   material: string | null
-  ubicacion: UbicacionJunta
   progresiva: string | null
   claseId: string | null
   claseCodigo: string | null
@@ -239,3 +258,88 @@ export interface Habilitacion {
   calificacionId: string | null
   detalle: string
 }
+
+// ─── Estructura del programa: tablas del proyecto, hojas, spools y TestPacks ───
+
+export enum TablaProyecto {
+  SubArea = 0,
+  Cuadernillo = 1,
+}
+
+export const TABLA_PROYECTO_LABEL: Record<TablaProyecto, string> = {
+  [TablaProyecto.SubArea]: "Subárea",
+  [TablaProyecto.Cuadernillo]: "Cuadernillo",
+}
+
+export interface TablaProyectoWrite {
+  tabla: TablaProyecto
+  codigo: string
+  descripcion?: string | null
+}
+
+export interface TablaProyectoItem extends TablaProyectoWrite {
+  id: string
+  enUso: boolean
+}
+
+/** Área o módulo de la plataforma. */
+export interface Opcion {
+  id: string
+  codigo: string
+  nombre: string | null
+}
+
+export interface IsometricoWrite {
+  lineaId: string
+  /** Cuatro letras, único en el proyecto (ABCC). */
+  codigo: string
+  revision?: string | null
+  descripcion?: string | null
+  areaId?: string | null
+  moduloId?: string | null
+  subAreaId?: string | null
+  cuadernilloId?: string | null
+}
+
+export interface Isometrico extends IsometricoWrite {
+  id: string
+  lineaCodigo: string
+  areaCodigo: string | null
+  moduloCodigo: string | null
+  subAreaCodigo: string | null
+  cuadernilloCodigo: string | null
+  spools: number
+  juntas: number
+  /** El código que tomaría la próxima junta (ABCC-015). Null si la hoja está llena. */
+  proximaJunta: string | null
+}
+
+export interface SpoolWrite {
+  isometricoId: string
+  /** 1 a 99. Vacío = el siguiente libre de la hoja. */
+  numero?: number | null
+  ordenTrabajo?: string | null
+  /** Taller habilitado en el proyecto. */
+  proveedorId?: string | null
+}
+
+export interface Spool extends SpoolWrite {
+  id: string
+  codigo: string
+  isometricoCodigo: string
+  proveedor: string | null
+  juntas: number
+}
+
+export interface TestPackWrite {
+  codigo: string
+  descripcion?: string | null
+}
+
+export interface TestPack extends TestPackWrite {
+  id: string
+  juntas: number
+}
+
+/** Valida el código de hoja como el backend: cuatro letras. */
+export const CODIGO_HOJA = /^[A-Za-z]{4}$/

@@ -5,10 +5,10 @@ import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ClipboardCheck, History, Pencil, Plus, Trash2 } from "lucide-react"
 
-import { lineas as apiLineas, useDeleteJunta, useJuntas } from "@/features/soldadura/api/use-juntas"
+import { isometricos as apiIsometricos, lineas as apiLineas, useDeleteJunta, useJuntas } from "@/features/soldadura/api/use-juntas"
 import { fechaCorta } from "@/features/soldadura/types"
 import {
-  ESTADO_JUNTA, EstadoJunta, OrigenWps, PasadaJunta, ResultadoHabilitacion, UbicacionJunta, type Junta,
+  ESTADO_JUNTA, EstadoJunta, OrigenWps, PasadaJunta, ResultadoHabilitacion, type Junta,
 } from "@/features/soldadura/types-juntas"
 import type { ResultadoCarga } from "@/features/soldadura/types-inspeccion"
 import { CLASE_SELECT, ConfirmarBorrado, Encabezado, FilaVacia, usePermisosSoldadura } from "@/features/soldadura/components/comunes"
@@ -28,8 +28,9 @@ const COLOR_HAB: Record<ResultadoHabilitacion, string> = {
 }
 
 /**
- * Juntas de una línea. La línea elegida va en la URL (?linea=) para que el link desde
- * la pantalla de líneas abra directo y para que se pueda compartir.
+ * Juntas de una línea, opcionalmente de una de sus hojas. La línea y la hoja van en la
+ * URL (?linea=&hoja=) para que el link desde líneas o isométricos abra directo y para
+ * que se pueda compartir.
  */
 export default function JuntasPage() {
   // useSearchParams pide un límite de Suspense en el render estático.
@@ -48,13 +49,16 @@ function Juntas() {
   const listaLineas = useMemo(() => lineas.data ?? [], [lineas.data])
   const lineaId = params.get("linea") ?? ""
   const linea = listaLineas.find((l) => l.id === lineaId) ?? null
+  const hojaId = params.get("hoja") ?? ""
+  const hojas = apiIsometricos.useList()
+  const hojasDeLinea = useMemo(() => (hojas.data ?? []).filter((h) => h.lineaId === lineaId), [hojas.data, lineaId])
 
   // Sin línea elegida, la primera: la pantalla nunca queda vacía si hay líneas.
   useEffect(() => {
     if (!lineaId && listaLineas.length > 0) router.replace(`${pathname}?linea=${listaLineas[0].id}`)
   }, [lineaId, listaLineas, pathname, router])
 
-  const juntas = useJuntas(linea?.id ?? null)
+  const juntas = useJuntas(linea?.id ?? null, hojaId || null)
   const borrar = useDeleteJunta()
   const { padron } = usePermisosSoldadura()
   const [editando, setEditando] = useState<ReturnType<typeof formDeJunta> | null>(null)
@@ -69,7 +73,7 @@ function Juntas() {
   const todas = useMemo(() => (linea ? juntas.data ?? [] : []), [juntas.data, linea])
   const lista = useMemo(() => {
     const q = buscar.trim().toLowerCase()
-    return todas.filter((j) => !q || [j.identificacion, j.numero, ...j.soldadores.map((s) => s.cuno ?? "")].some((v) => v.toLowerCase().includes(q)))
+    return todas.filter((j) => !q || [j.identificacion, j.spoolCodigo ?? "", j.testPackCodigo ?? "", ...j.soldadores.map((s) => s.cuno ?? "")].some((v) => v.toLowerCase().includes(q)))
   }, [todas, buscar])
 
   const resumen = useMemo(() => ({
@@ -113,7 +117,9 @@ function Juntas() {
               onClick={() => setVisualAbierta(true)}>
               <ClipboardCheck className="h-4 w-4" /> Visual{elegidas.length > 0 ? ` (${elegidas.length})` : ""}
             </Button>
-            <Button className="gap-2" disabled={!padron} onClick={() => setEditando(formDeJunta(linea))}>
+            <Button className="gap-2" disabled={!padron || hojasDeLinea.length === 0}
+              title={hojasDeLinea.length === 0 ? "La línea no tiene hojas de isométrico: cargalas en Isométricos." : undefined}
+              onClick={() => setEditando(formDeJunta(linea, undefined, hojaId || hojasDeLinea[0]?.id))}>
               <Plus className="h-4 w-4" /> Nueva junta
             </Button>
           </>
@@ -127,7 +133,14 @@ function Juntas() {
             {listaLineas.map((l) => <option key={l.id} value={l.id}>{l.codigo}{l.claseCodigo ? ` · ${l.claseCodigo}` : ""}</option>)}
           </select>
         </div>
-        <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar junta o cuño" className="max-w-xs" />
+        <div>
+          <label className="text-xs font-medium text-muted-foreground">Hoja</label>
+          <select value={hojaId} onChange={(e) => router.replace(`${pathname}?linea=${lineaId}${e.target.value ? `&hoja=${e.target.value}` : ""}`)} className={`${CLASE_SELECT} mt-0.5 w-44`}>
+            <option value="">Todas</option>
+            {hojasDeLinea.map((h) => <option key={h.id} value={h.id}>{h.codigo}{h.revision ? ` rev. ${h.revision}` : ""}</option>)}
+          </select>
+        </div>
+        <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar junta, spool, TestPack o cuño" className="max-w-xs" />
       </div>
 
       {linea && (
@@ -187,10 +200,10 @@ function Juntas() {
                 <TableCell className="font-mono font-medium">
                   {j.identificacion}
                   <span className="block font-sans text-xs text-muted-foreground">
-                    {j.ubicacion === UbicacionJunta.Prefabricado ? "Prefabricado" : "Obra"}{j.claseCodigo ? ` · ${j.claseCodigo}` : ""}
+                    {[j.lugar, j.spoolCodigo && `spool ${j.spoolCodigo}`, j.testPackCodigo && `TP ${j.testPackCodigo}`, j.claseCodigo].filter(Boolean).join(" · ") || "—"}
                   </span>
                 </TableCell>
-                <TableCell className="text-sm">{j.tipoJunta ?? "—"}</TableCell>
+                <TableCell className="text-sm">{j.tipoJunta ? `${j.tipoJunta}${j.subtipo ? `-${j.subtipo}` : ""}` : "—"}</TableCell>
                 <TableCell className="text-sm tabular-nums">{j.diametro != null ? `${j.diametro}"` : "—"}{j.espesor != null ? ` · ${j.espesor} mm` : ""}</TableCell>
                 <TableCell className="text-sm">
                   {j.wpsTexto ?? <span className="text-amber-700">Sin WPS</span>}

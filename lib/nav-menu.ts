@@ -170,6 +170,8 @@ export const menu: MenuItem[] = [
             label: "Datos de obra",
             children: [
               { label: "Líneas",          href: "/calidad/soldadura/lineas" },
+              { label: "Isométricos",     href: "/calidad/soldadura/isometricos" },
+              { label: "Estructura",      href: "/calidad/soldadura/estructura" },
               { label: "Piezas",          href: "/calidad/soldadura/piezas" },
               { label: "Lotes de aporte", href: "/calidad/soldadura/consumibles" },
             ],
