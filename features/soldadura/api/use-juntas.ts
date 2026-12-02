@@ -3,7 +3,7 @@ import { apiClient } from "@/lib/api-client"
 import type { ApiResponse, ImportPreview, ImportResultado } from "@/features/soldadura/types"
 import type {
   Habilitacion, Isometrico, IsometricoWrite, Junta, JuntaWrite, Linea, LineaWrite, Lote, LoteWrite, Opcion, Pieza, PiezaWrite,
-  Spool, SpoolWrite, TablaProyectoItem, TablaProyectoWrite, TestPack, TestPackWrite, ValidarSoldador,
+  CampoAdicional, CampoAdicionalWrite, Spool, SpoolWrite, TablaProyectoItem, TablaProyectoWrite, TestPack, TestPackWrite, ValidarSoldador,
 } from "@/features/soldadura/types-juntas"
 
 /**
@@ -25,6 +25,7 @@ const K = {
   testpacks: ["soldadura", "testpacks"] as const,
   tablas: ["soldadura", "tablas"] as const,
   areasModulos: ["soldadura", "areas-modulos"] as const,
+  campos: ["soldadura", "campos-adicionales"] as const,
   vencimientos: ["soldadura", "vencimientos"] as const,
   soldadores: ["soldadura", "soldadores"] as const,
 }
@@ -70,6 +71,7 @@ export const lineas = crud<Linea, LineaWrite>("lineas", K.lineas, [K.juntas, K.i
 export const isometricos = crud<Isometrico, IsometricoWrite>("isometricos", K.isometricos, [K.lineas, K.juntas])
 export const spools = crud<Spool, SpoolWrite>("spools", K.spools, [K.isometricos, K.juntas])
 export const testpacks = crud<TestPack, TestPackWrite>("testpacks", K.testpacks, [K.juntas])
+export const camposAdicionales = crud<CampoAdicional, CampoAdicionalWrite>("campos-adicionales", K.campos, [K.isometricos, K.juntas])
 export const tablasProyecto = crud<TablaProyectoItem, TablaProyectoWrite>("tablas", K.tablas, [K.isometricos])
 
 /** Áreas y módulos de la plataforma en el proyecto, para elegirlos en la hoja. */

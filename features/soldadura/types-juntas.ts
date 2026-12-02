@@ -197,6 +197,8 @@ export interface JuntaWrite {
   observaciones?: string | null
   soldadores?: JuntaSoldadorWrite[] | null
   loteIds?: string[] | null
+  /** Null = no tocarlos. */
+  datosAdicionales?: Record<string, string> | null
 }
 
 export interface Junta {
@@ -238,6 +240,7 @@ export interface Junta {
   observaciones: string | null
   soldadores: JuntaSoldador[]
   lotes: { id: string; texto: string }[]
+  datosAdicionales: Record<string, string>
   habilitacion: ResultadoHabilitacion | null
 }
 
@@ -299,6 +302,8 @@ export interface IsometricoWrite {
   moduloId?: string | null
   subAreaId?: string | null
   cuadernilloId?: string | null
+  /** Null = no tocarlos. */
+  datosAdicionales?: Record<string, string> | null
 }
 
 export interface Isometrico extends IsometricoWrite {
@@ -343,3 +348,40 @@ export interface TestPack extends TestPackWrite {
 
 /** Valida el código de hoja como el backend: cuatro letras. */
 export const CODIGO_HOJA = /^[A-Za-z]{4}$/
+
+// ─── Campos adicionales (Data1..N) ──────────────────────────────────────
+
+export enum EntidadCampo {
+  Isometrico = 0,
+  Junta = 1,
+}
+
+export enum TipoCampo {
+  Texto = 0,
+  Numero = 1,
+  Fecha = 2,
+  Lista = 3,
+}
+
+export const TIPO_CAMPO_LABEL: Record<TipoCampo, string> = {
+  [TipoCampo.Texto]: "Texto",
+  [TipoCampo.Numero]: "Número",
+  [TipoCampo.Fecha]: "Fecha",
+  [TipoCampo.Lista]: "Lista",
+}
+
+export interface CampoAdicionalWrite {
+  entidad: EntidadCampo
+  orden: number
+  nombre: string
+  tipo: TipoCampo
+  opciones: string[]
+  obligatorio: boolean
+}
+
+export interface CampoAdicional extends CampoAdicionalWrite {
+  id: string
+}
+
+/** Valores de campos adicionales por id del campo. */
+export type DatosAdicionales = Record<string, string>

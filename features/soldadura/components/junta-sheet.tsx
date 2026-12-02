@@ -5,15 +5,16 @@ import { AlertTriangle, CheckCircle2, Plus, X, XCircle } from "lucide-react"
 
 import { clases as apiClases, soldadores as apiSoldadores, useCatalogos, useResolverMatriz, wps as apiWps } from "@/features/soldadura/api/use-soldadura"
 import {
-  isometricos as apiIsometricos, lotes as apiLotes, piezas as apiPiezas, spools as apiSpools, testpacks as apiTestpacks,
+  camposAdicionales as apiCampos, isometricos as apiIsometricos, lotes as apiLotes, piezas as apiPiezas, spools as apiSpools, testpacks as apiTestpacks,
   useCreateJunta, useUpdateJunta, useValidarSoldador,
 } from "@/features/soldadura/api/use-juntas"
 import { Catalogo, EstadoWps, soloFecha, type CatalogoItem, type ResultadoMatriz } from "@/features/soldadura/types"
 import {
-  EstadoLote, ORIGEN_JUNTA_LABEL, OrigenJunta, PASADA_LABEL, PasadaJunta, ResultadoHabilitacion, TIPO_PIEZA_LABEL,
+  EntidadCampo, EstadoLote, ORIGEN_JUNTA_LABEL, OrigenJunta, PASADA_LABEL, PasadaJunta, ResultadoHabilitacion, TIPO_PIEZA_LABEL,
   type Habilitacion, type Junta, type Linea,
 } from "@/features/soldadura/types-juntas"
 import { CLASE_SELECT, Campo, ErrorTexto, numero, opcional, texto } from "@/features/soldadura/components/comunes"
+import { CamposAdicionalesForm } from "@/features/soldadura/components/campos-adicionales"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -55,6 +56,7 @@ interface Form {
   observaciones: string
   loteIds: string[]
   soldadores: FilaSoldador[]
+  datos: Record<string, string>
 }
 
 let siguienteClave = 1
@@ -71,7 +73,7 @@ export function formDeJunta(linea: Linea, j?: Junta, hojaId?: string): Form {
     claseId: j.claseId && j.claseId !== linea.claseId ? j.claseId : "",
     wpsId: j.origenWps === 2 ? (j.wpsId ?? "") : "",
     piezaAId: j.piezaAId ?? "", piezaBId: j.piezaBId ?? "", fechaSoldadura: soloFecha(j.fechaSoldadura),
-    observaciones: j.observaciones ?? "", loteIds: j.lotes.map((l) => l.id),
+    observaciones: j.observaciones ?? "", loteIds: j.lotes.map((l) => l.id), datos: { ...j.datosAdicionales },
     soldadores: j.soldadores.map((s) => ({
       clave: siguienteClave++, soldadorProyectoId: s.soldadorProyectoId, pasada: s.pasada, proceso: "",
       forzar: s.forzar, motivoForzado: s.motivoForzado ?? "", validacion: null,
@@ -79,7 +81,7 @@ export function formDeJunta(linea: Linea, j?: Junta, hojaId?: string): Form {
   } : {
     isometricoId: hojaId ?? "", numero: "", origen: OrigenJunta.Nueva, tipoJunta: "", subtipo: "", lugar: "", spoolId: "", testPackId: "",
     diametro: "", schedule: "", espesor: "", material: "", progresiva: "", claseId: "", wpsId: "",
-    piezaAId: "", piezaBId: "", fechaSoldadura: "", observaciones: "", loteIds: [], soldadores: [],
+    piezaAId: "", piezaBId: "", fechaSoldadura: "", observaciones: "", loteIds: [], soldadores: [], datos: {},
   }
 }
 
@@ -103,6 +105,7 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
   const hojas = apiIsometricos.useList()
   const spools = apiSpools.useList()
   const testpacks = apiTestpacks.useList()
+  const campos = apiCampos.useList()
   const crear = useCreateJunta()
   const actualizar = useUpdateJunta()
   const resolver = useResolverMatriz()
@@ -192,6 +195,7 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
       fechaSoldadura: form.fechaSoldadura || null,
       observaciones: opcional(form.observaciones),
       loteIds: form.loteIds,
+      datosAdicionales: form.datos,
       soldadores: form.soldadores.filter((s) => s.soldadorProyectoId).map((s) => ({
         soldadorProyectoId: s.soldadorProyectoId, pasada: s.pasada, proceso: opcional(s.proceso),
         forzar: s.forzar, motivoForzado: opcional(s.motivoForzado),
@@ -381,6 +385,8 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
               </div>
             )}
           </div>
+
+          <CamposAdicionalesForm campos={campos.data ?? []} entidad={EntidadCampo.Junta} valores={form.datos} onChange={(datos) => setForm({ ...form, datos })} />
 
           <Campo label="Observaciones"><Input value={form.observaciones} onChange={(e) => setForm({ ...form, observaciones: e.target.value })} /></Campo>
 

@@ -5,6 +5,7 @@ import type {
   MatrizWrite, Norma, NormaWrite, PersonalEnd, PersonalEndWrite, Pqr, PqrWrite, ResultadoMatriz,
   Soldador, SoldadorWrite, CalificacionWrite, TipoArchivo, Vencimientos, Wps, WpsWrite,
   Catalogos, CatalogoItem, CatalogoItemWrite, Proveedor, ProveedorWrite,
+  ConsultaMatrizEnd, FilaMatrizEnd, MatrizEndWrite, ResultadoMatrizEnd,
 } from "@/features/soldadura/types"
 
 /**
@@ -22,6 +23,7 @@ const K = {
   normas: ["soldadura", "normas"] as const,
   clases: ["soldadura", "clases"] as const,
   matriz: ["soldadura", "matriz"] as const,
+  matrizEnd: ["soldadura", "matriz-end"] as const,
   wps: ["soldadura", "wps"] as const,
   pqr: ["soldadura", "pqr"] as const,
   soldadores: ["soldadura", "soldadores"] as const,
@@ -80,6 +82,15 @@ export function useCargarNormasBase() {
   return useMutation({
     mutationFn: () => apiClient.post<ApiResponse<Norma[]>>(`${BASE}/normas/base`, {}),
     onSuccess: invalidar,
+  })
+}
+
+export const matrizEnd = crud<FilaMatrizEnd, MatrizEndWrite>("matriz-end", K.matrizEnd, [K.clases])
+
+export function useResolverMatrizEnd() {
+  return useMutation({
+    mutationFn: async (consulta: ConsultaMatrizEnd) =>
+      (await apiClient.post<ApiResponse<ResultadoMatrizEnd[]>>(`${BASE}/matriz-end/resolver`, consulta)).data,
   })
 }
 

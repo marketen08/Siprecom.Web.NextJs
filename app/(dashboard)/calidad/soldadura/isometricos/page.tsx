@@ -7,9 +7,10 @@ import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react"
 
 import { proveedores as apiProveedores } from "@/features/soldadura/api/use-soldadura"
 import {
-  isometricos as api, lineas as apiLineas, spools as apiSpools, tablasProyecto as apiTablas, useAreasModulos,
+  camposAdicionales as apiCampos, isometricos as api, lineas as apiLineas, spools as apiSpools, tablasProyecto as apiTablas, useAreasModulos,
 } from "@/features/soldadura/api/use-juntas"
-import { CODIGO_HOJA, TablaProyecto, type Isometrico, type Spool } from "@/features/soldadura/types-juntas"
+import { CODIGO_HOJA, EntidadCampo, TablaProyecto, type Isometrico, type Spool } from "@/features/soldadura/types-juntas"
+import { CamposAdicionalesForm } from "@/features/soldadura/components/campos-adicionales"
 import {
   CLASE_SELECT, Campo, ConfirmarBorrado, Encabezado, ErrorTexto, FilaVacia, numero, opcional, usePermisosSoldadura,
 } from "@/features/soldadura/components/comunes"
@@ -30,6 +31,7 @@ interface FormHoja {
   moduloId: string
   subAreaId: string
   cuadernilloId: string
+  datos: Record<string, string>
 }
 
 interface FormSpool {
@@ -66,6 +68,7 @@ function Isometricos() {
   const areasModulos = useAreasModulos()
   const spools = apiSpools.useList()
   const proveedores = apiProveedores.useList()
+  const campos = apiCampos.useList()
   const crear = api.useCreate()
   const actualizar = api.useUpdate()
   const borrar = api.useDelete()
@@ -100,6 +103,7 @@ function Isometricos() {
     const payload = {
       lineaId: fh.lineaId, codigo: fh.codigo.trim().toUpperCase(), revision: opcional(fh.revision), descripcion: opcional(fh.descripcion),
       areaId: fh.areaId || null, moduloId: fh.moduloId || null, subAreaId: fh.subAreaId || null, cuadernilloId: fh.cuadernilloId || null,
+      datosAdicionales: fh.datos,
     }
     try {
       if (fh.id) await actualizar.mutateAsync({ id: fh.id, ...payload })
@@ -124,6 +128,7 @@ function Isometricos() {
     setFh({
       id: h.id, tieneHijos: h.juntas > 0 || h.spools > 0, lineaId: h.lineaId, codigo: h.codigo, revision: h.revision ?? "",
       descripcion: h.descripcion ?? "", areaId: h.areaId ?? "", moduloId: h.moduloId ?? "", subAreaId: h.subAreaId ?? "", cuadernilloId: h.cuadernilloId ?? "",
+      datos: { ...(h.datosAdicionales ?? {}) },
     })
   }
 
@@ -141,7 +146,7 @@ function Isometricos() {
         <Button className="gap-2" disabled={!parametros || (lineas.data ?? []).length === 0}
           onClick={() => {
             setError(null)
-            setFh({ tieneHijos: false, lineaId: lineaId || (lineas.data ?? [])[0]?.id || "", codigo: "", revision: "", descripcion: "", areaId: "", moduloId: "", subAreaId: "", cuadernilloId: "" })
+            setFh({ tieneHijos: false, lineaId: lineaId || (lineas.data ?? [])[0]?.id || "", codigo: "", revision: "", descripcion: "", areaId: "", moduloId: "", subAreaId: "", cuadernilloId: "", datos: {} })
           }}>
           <Plus className="h-4 w-4" /> Nueva hoja
         </Button>
@@ -309,6 +314,7 @@ function Isometricos() {
                 </Campo>
                 <Campo label="Descripción" className="col-span-2"><Input value={fh.descripcion} onChange={(e) => setFh({ ...fh, descripcion: e.target.value })} /></Campo>
               </div>
+              <CamposAdicionalesForm campos={campos.data ?? []} entidad={EntidadCampo.Isometrico} valores={fh.datos} onChange={(datos) => setFh({ ...fh, datos })} />
               <p className="text-xs text-muted-foreground">
                 Subáreas y cuadernillos se cargan en <Link href="/calidad/soldadura/estructura" className="text-blue-700 underline">Estructura del proyecto</Link>.
               </p>

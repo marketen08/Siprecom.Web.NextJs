@@ -190,6 +190,7 @@ export const menu: MenuItem[] = [
               { label: "Catálogos",           href: "/calidad/soldadura/catalogos" },
               { label: "WPS y PQR",           href: "/calidad/soldadura/procedimientos" },
               { label: "Matriz de WPS",       href: "/calidad/soldadura/matriz" },
+              { label: "Matriz de END",       href: "/calidad/soldadura/matriz-end" },
               { label: "Normas y clases",     href: "/calidad/soldadura/normas-clases" },
             ],
           },

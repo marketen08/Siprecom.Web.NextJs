@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react"
 
 import { tablasProyecto as apiTablas, testpacks as apiTestpacks } from "@/features/soldadura/api/use-juntas"
 import { TABLA_PROYECTO_LABEL, TablaProyecto } from "@/features/soldadura/types-juntas"
+import { CamposAdicionalesAdmin } from "@/features/soldadura/components/campos-adicionales-admin"
 import {
   Campo, ConfirmarBorrado, Encabezado, ErrorTexto, FilaVacia, opcional, usePermisosSoldadura,
 } from "@/features/soldadura/components/comunes"
@@ -15,7 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 /** "TP" es la pestaña de TestPacks; las otras dos son tablas del proyecto. */
-type Pestania = "TP" | TablaProyecto
+type Pestania = "TP" | "CAMPOS" | TablaProyecto
 
 interface Form {
   id?: string
@@ -37,6 +38,7 @@ const PESTANIAS: { valor: Pestania; label: string; ayuda: string }[] = [
   { valor: "TP", label: "TestPacks", ayuda: "Los paquetes de prueba hidráulica. Cada junta dice en qué TestPack se prueba." },
   { valor: TablaProyecto.SubArea, label: "Subáreas", ayuda: "Subdivisiones del área para ordenar las hojas de isométrico. El área es la de la plataforma." },
   { valor: TablaProyecto.Cuadernillo, label: "Cuadernillos", ayuda: "Los cuadernillos en que se agrupan las hojas de isométrico." },
+  { valor: "CAMPOS", label: "Campos adicionales", ayuda: "Las columnas Data1, Data2… del programa: cada proyecto les pone nombre y tipo. Aparecen en las fichas de isométrico o de junta y en el Excel." },
 ]
 
 /**
@@ -64,6 +66,7 @@ export default function EstructuraPage() {
   const cargando = pestania === "TP" ? testpacks.isLoading : tablas.isLoading
   const filas: Fila[] = pestania === "TP"
     ? (testpacks.data ?? []).map((t) => ({ id: t.id, codigo: t.codigo, descripcion: t.descripcion ?? null, uso: `${t.juntas} juntas`, enUso: t.juntas > 0 }))
+    : pestania === "CAMPOS" ? []
     : (tablas.data ?? []).filter((t) => t.tabla === pestania)
         .map((t) => ({ id: t.id, codigo: t.codigo, descripcion: t.descripcion ?? null, uso: t.enUso ? "Sí" : "No", enUso: t.enUso }))
   const info = PESTANIAS.find((p) => p.valor === pestania)!
@@ -73,6 +76,7 @@ export default function EstructuraPage() {
     setError(null)
     const base = { codigo: form.codigo.trim(), descripcion: opcional(form.descripcion) }
     try {
+      if (form.pestania === "CAMPOS") return
       if (form.pestania === "TP") {
         if (form.id) await actualizarTp.mutateAsync({ id: form.id, ...base })
         else await crearTp.mutateAsync(base)
@@ -86,7 +90,7 @@ export default function EstructuraPage() {
   }
 
   const guardando = crearTp.isPending || actualizarTp.isPending || crearTabla.isPending || actualizarTabla.isPending
-  const nombre = (p: Pestania) => (p === "TP" ? "TestPack" : TABLA_PROYECTO_LABEL[p])
+  const nombre = (p: Pestania) => (p === "TP" ? "TestPack" : p === "CAMPOS" ? "Campo" : TABLA_PROYECTO_LABEL[p])
 
   return (
     <div className="space-y-4">
@@ -94,9 +98,11 @@ export default function EstructuraPage() {
         titulo="Estructura del proyecto"
         descripcion="TestPacks, subáreas y cuadernillos del proyecto. Área y módulo se toman de la plataforma."
       >
-        <Button className="gap-2" disabled={!puede} onClick={() => { setError(null); setForm({ pestania, codigo: "", descripcion: "" }) }}>
-          <Plus className="h-4 w-4" /> Nuevo {nombre(pestania).toLowerCase()}
-        </Button>
+        {pestania !== "CAMPOS" && (
+          <Button className="gap-2" disabled={!puede} onClick={() => { setError(null); setForm({ pestania, codigo: "", descripcion: "" }) }}>
+            <Plus className="h-4 w-4" /> Nuevo {nombre(pestania).toLowerCase()}
+          </Button>
+        )}
       </Encabezado>
 
       <div className="flex flex-wrap gap-1 border-b">
@@ -109,6 +115,7 @@ export default function EstructuraPage() {
       </div>
       <p className="text-sm text-muted-foreground">{info.ayuda}</p>
 
+      {pestania === "CAMPOS" ? <CamposAdicionalesAdmin /> : <>
       {!form && !aBorrar && <ErrorTexto error={error} />}
 
       <div className="rounded-lg border bg-white overflow-hidden">
@@ -144,6 +151,8 @@ export default function EstructuraPage() {
           </TableBody>
         </Table>
       </div>
+
+      </>}
 
       <Sheet open={form !== null} onOpenChange={(v) => !v && setForm(null)}>
         <SheetContent className="w-full sm:max-w-md! overflow-y-auto">

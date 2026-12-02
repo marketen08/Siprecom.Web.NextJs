@@ -408,3 +408,43 @@ export function rango(min: number | null | undefined, max: number | null | undef
   if (max != null) return `≤ ${max}${u}`
   return "cualquiera"
 }
+
+// ─── Matriz de END ──────────────────────────────────────────────────────
+
+/** Métodos de END en el backend (enum MetodoEnsayo). VT no entra en la matriz: va al 100%. */
+export enum MetodoEnsayo {
+  VT = 0,
+  RT = 1,
+  UT = 2,
+  PT = 3,
+  MT = 4,
+  PMI = 5,
+  Dureza = 6,
+}
+
+export interface MatrizEndWrite {
+  claseId: string
+  tipoJunta?: string | null
+  material?: string | null
+  metodo: MetodoEnsayo
+  porcentaje: number
+  observaciones?: string | null
+}
+
+export interface FilaMatrizEnd extends MatrizEndWrite {
+  id: string
+  claseCodigo: string
+}
+
+export interface ConsultaMatrizEnd {
+  claseId: string
+  tipoJunta?: string | null
+  material?: string | null
+}
+
+export interface ResultadoMatrizEnd {
+  metodo: MetodoEnsayo
+  porcentaje: number
+  filaId: string
+  criterio: string
+}
