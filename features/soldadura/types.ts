@@ -193,9 +193,11 @@ export enum TipoVencimiento {
 export interface SoldadorWrite {
   nombre: string
   documento: string
-  empresa?: string | null
+  /** Contratista o taller habilitado en el proyecto. */
+  proveedorId?: string | null
   observaciones?: string | null
-  cuno: string
+  /** Fijo por soldador. Al habilitar a alguien que ya está en el padrón puede ir vacío: trae el suyo. */
+  cuno?: string | null
   desde?: string | null
 }
 
@@ -230,7 +232,8 @@ export interface Soldador {
   soldadorId: string
   nombre: string
   documento: string
-  empresa: string | null
+  proveedorId: string | null
+  proveedor: string | null
   observaciones: string | null
   cuno: string
   desde: string | null
@@ -241,7 +244,8 @@ export interface Soldador {
 export interface PersonalEndWrite {
   nombre: string
   documento?: string | null
-  empresa?: string | null
+  /** Laboratorio habilitado en el proyecto. */
+  proveedorId?: string | null
   metodo: string
   nivel: string
   normaCertificacion?: string | null
@@ -251,9 +255,78 @@ export interface PersonalEndWrite {
 
 export interface PersonalEnd extends PersonalEndWrite {
   id: string
+  proveedor: string | null
   archivoNombre: string | null
   tieneArchivo: boolean
   estado: EstadoVencimiento
+}
+
+// ─── Catálogos generales y proveedores ──────────────────────────────────
+
+/** Los catálogos de las "columnas naranjas". El END no está: es fijo de la plataforma. */
+export enum Catalogo {
+  TipoSoldadura = 0,
+  SubtipoSoldadura = 1,
+  Lugar = 2,
+  Material = 3,
+  Diametro = 4,
+  Schedule = 5,
+}
+
+export const CATALOGOS: { valor: Catalogo; label: string; ayuda: string }[] = [
+  { valor: Catalogo.TipoSoldadura, label: "Tipo de soldadura", ayuda: "BW, SW… Cada tipo puede tener subtipos." },
+  { valor: Catalogo.SubtipoSoldadura, label: "Subtipos", ayuda: "Cuelgan de un tipo: SW-BR Bridas, SW-AC Accesorios." },
+  { valor: Catalogo.Lugar, label: "Lugar", ayuda: "Dónde se suelda: FW campo, SW taller, FFW playa de prefabricado." },
+  { valor: Catalogo.Material, label: "Material", ayuda: "P1 Acero al carbono, P5, P8-316." },
+  { valor: Catalogo.Diametro, label: "Diámetro", ayuda: "Diámetros nominales, con su valor en pulgadas." },
+  { valor: Catalogo.Schedule, label: "SCH", ayuda: "Schedules nominales." },
+]
+
+export interface CatalogoItemWrite {
+  catalogo: Catalogo
+  codigo: string
+  descripcion?: string | null
+  padreId?: string | null
+  valor?: number | null
+  orden: number
+}
+
+export interface CatalogoItem extends CatalogoItemWrite {
+  id: string
+  padreCodigo: string | null
+  enUso: boolean
+}
+
+export interface MetodoEnd {
+  metodo: number
+  codigo: string
+  descripcion: string
+  siempre100: boolean
+}
+
+export interface Catalogos {
+  items: CatalogoItem[]
+  metodosEnd: MetodoEnd[]
+}
+
+export interface ProveedorWrite {
+  nombre: string
+  cuit?: string | null
+  esTaller: boolean
+  esContratista: boolean
+  esLaboratorio: boolean
+  observaciones?: string | null
+}
+
+export interface Proveedor extends ProveedorWrite {
+  id: string
+  /** Habilitado en el proyecto activo: es de los que se ofrecen al cargar. */
+  habilitado: boolean
+  enUso: boolean
+}
+
+export function tiposProveedor(p: Pick<Proveedor, "esTaller" | "esContratista" | "esLaboratorio">): string {
+  return [p.esTaller && "Taller", p.esContratista && "Contratista", p.esLaboratorio && "Laboratorio"].filter(Boolean).join(" · ")
 }
 
 export const METODOS_END = ["RT", "UT", "PT", "MT", "VT", "PMI", "ET", "LT"] as const

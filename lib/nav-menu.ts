@@ -179,13 +179,15 @@ export const menu: MenuItem[] = [
             children: [
               { label: "Soldadores",      href: "/calidad/soldadura/soldadores" },
               { label: "Personal de END", href: "/calidad/soldadura/personal-end" },
+              { label: "Proveedores",     href: "/calidad/soldadura/proveedores" },
             ],
           },
           {
             label: "Procedimientos y normas",
             children: [
+              { label: "Catálogos",           href: "/calidad/soldadura/catalogos" },
               { label: "WPS y PQR",           href: "/calidad/soldadura/procedimientos" },
-              { label: "Matriz de soldadura", href: "/calidad/soldadura/matriz" },
+              { label: "Matriz de WPS",       href: "/calidad/soldadura/matriz" },
               { label: "Normas y clases",     href: "/calidad/soldadura/normas-clases" },
             ],
           },

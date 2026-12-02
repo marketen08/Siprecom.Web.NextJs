@@ -4,13 +4,13 @@ import { Fragment, useMemo, useState } from "react"
 import { ChevronDown, ChevronRight, Pencil, Plus, Trash2, UserMinus } from "lucide-react"
 
 import {
-  soldadores as api, useCreateCalificacion, useDeleteCalificacion, useUpdateCalificacion,
+  proveedores, soldadores as api, useCreateCalificacion, useDeleteCalificacion, useUpdateCalificacion,
 } from "@/features/soldadura/api/use-soldadura"
 import {
   EstadoVencimiento, fechaCorta, rango, soloFecha, type Calificacion, type Soldador,
 } from "@/features/soldadura/types"
 import {
-  BotonArchivo, Campo, ConfirmarBorrado, Encabezado, ErrorTexto, EstadoBadge, FilaVacia,
+  BotonArchivo, CLASE_SELECT, Campo, ConfirmarBorrado, Encabezado, ErrorTexto, EstadoBadge, FilaVacia,
   numero, opcional, texto, usePermisosSoldadura,
 } from "@/features/soldadura/components/comunes"
 
@@ -24,7 +24,7 @@ interface FormSoldador {
   id?: string
   nombre: string
   documento: string
-  empresa: string
+  proveedorId: string
   cuno: string
   desde: string
   observaciones: string
@@ -71,6 +71,8 @@ export default function SoldadoresPage() {
   const actualizarCal = useUpdateCalificacion()
   const borrarCal = useDeleteCalificacion()
   const { padron } = usePermisosSoldadura()
+  const { data: padronProveedores } = proveedores.useList()
+  const contratistas = (padronProveedores ?? []).filter((p) => p.habilitado && (p.esContratista || p.esTaller))
 
   const [abiertos, setAbiertos] = useState<Set<string>>(new Set())
   const [buscar, setBuscar] = useState("")
@@ -83,7 +85,7 @@ export default function SoldadoresPage() {
   const lista = useMemo(() => {
     const q = buscar.trim().toLowerCase()
     return (data ?? []).filter((s) =>
-      !q || [s.nombre, s.documento, s.cuno, s.empresa ?? ""].some((v) => v.toLowerCase().includes(q)))
+      !q || [s.nombre, s.documento, s.cuno, s.proveedor ?? ""].some((v) => v.toLowerCase().includes(q)))
   }, [data, buscar])
 
   function alternar(id: string) {
@@ -101,8 +103,9 @@ export default function SoldadoresPage() {
     const payload = {
       nombre: fs.nombre.trim(),
       documento: fs.documento.trim(),
-      cuno: fs.cuno.trim().toUpperCase(),
-      empresa: opcional(fs.empresa),
+      // Vacío al habilitar a alguien del padrón: el backend usa el cuño que ya tiene.
+      cuno: opcional(fs.cuno.trim().toUpperCase()),
+      proveedorId: fs.proveedorId || null,
       observaciones: opcional(fs.observaciones),
       desde: fs.desde || null,
     }
@@ -159,7 +162,9 @@ export default function SoldadoresPage() {
     }
   }
 
-  const okSoldador = !!fs && fs.nombre.trim() !== "" && fs.documento.trim() !== "" && fs.cuno.trim() !== ""
+  // Al habilitar, el cuño puede ir vacío si la persona ya está en el padrón (el backend
+  // avisa si no lo está). Al editar, es obligatorio.
+  const okSoldador = !!fs && fs.nombre.trim() !== "" && fs.documento.trim() !== "" && (!fs.id || fs.cuno.trim() !== "")
   const okCal = !!fc && fc.norma.trim() !== "" && fc.proceso.trim() !== "" && fc.fechaCalificacion !== ""
 
   return (
@@ -170,19 +175,19 @@ export default function SoldadoresPage() {
           <>
             Soldadores habilitados en el proyecto con su cuño y sus calificaciones. El soldador es
             del padrón de toda la instalación: si el documento ya trabajó en otra obra, se reutiliza
-            con sus calificaciones. El cuño es propio de este proyecto.
+            con sus calificaciones. El cuño es fijo, como un legajo: el mismo en todas las obras.
           </>
         }
       >
         <Button
           className="gap-2" disabled={!padron}
-          onClick={() => { setError(null); setFs({ nombre: "", documento: "", empresa: "", cuno: "", desde: "", observaciones: "" }) }}
+          onClick={() => { setError(null); setFs({ nombre: "", documento: "", proveedorId: "", cuno: "", desde: "", observaciones: "" }) }}
         >
           <Plus className="h-4 w-4" /> Habilitar soldador
         </Button>
       </Encabezado>
 
-      <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre, documento, cuño o empresa" className="max-w-sm" />
+      <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre, documento, cuño o proveedor" className="max-w-sm" />
 
       <div className="rounded-lg border bg-white overflow-hidden">
         <Table>
@@ -191,7 +196,7 @@ export default function SoldadoresPage() {
               <TableHead className="w-8" />
               <TableHead className="w-24 font-semibold text-gray-700">Cuño</TableHead>
               <TableHead className="font-semibold text-gray-700">Soldador</TableHead>
-              <TableHead className="font-semibold text-gray-700">Empresa</TableHead>
+              <TableHead className="font-semibold text-gray-700">Proveedor</TableHead>
               <TableHead className="w-32 font-semibold text-gray-700">Habilitado desde</TableHead>
               <TableHead className="w-40 font-semibold text-gray-700">Calificaciones</TableHead>
               <TableHead className="w-36 font-semibold text-gray-700 text-right">Acciones</TableHead>
@@ -213,7 +218,7 @@ export default function SoldadoresPage() {
                         {s.nombre}
                         <span className="block text-xs text-muted-foreground">Doc. {s.documento}</span>
                       </TableCell>
-                      <TableCell className="text-sm">{s.empresa || "—"}</TableCell>
+                      <TableCell className="text-sm">{s.proveedor || "—"}</TableCell>
                       <TableCell className="tabular-nums">{fechaCorta(s.desde)}</TableCell>
                       <TableCell>
                         {estado == null
@@ -228,7 +233,7 @@ export default function SoldadoresPage() {
                         <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!padron} title="Editar"
                           onClick={() => {
                             setError(null)
-                            setFs({ id: s.id, nombre: s.nombre, documento: s.documento, empresa: s.empresa ?? "", cuno: s.cuno, desde: soloFecha(s.desde), observaciones: s.observaciones ?? "" })
+                            setFs({ id: s.id, nombre: s.nombre, documento: s.documento, proveedorId: s.proveedorId ?? "", cuno: s.cuno, desde: soloFecha(s.desde), observaciones: s.observaciones ?? "" })
                           }}>
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -305,17 +310,25 @@ export default function SoldadoresPage() {
             <SheetTitle>{fs?.id ? "Editar soldador" : "Habilitar soldador"}</SheetTitle>
             <SheetDescription>
               {fs?.id
-                ? "Nombre, documento y empresa son del padrón: el cambio se ve en todas las obras donde trabaje."
-                : "Si el documento ya está en el padrón de otra obra, se reutiliza la persona con sus calificaciones."}
+                ? "Nombre, documento, proveedor y cuño son del padrón: el cambio se ve en todas las obras donde trabaje."
+                : "Si el documento ya está en el padrón de otra obra, se reutiliza la persona con sus calificaciones y su cuño: dejá el cuño vacío."}
             </SheetDescription>
           </SheetHeader>
           {fs && (
             <div className="mt-6 px-4 space-y-3">
               <Campo label="Documento"><Input value={fs.documento} onChange={(e) => setFs({ ...fs, documento: e.target.value })} /></Campo>
               <Campo label="Apellido y nombre"><Input value={fs.nombre} onChange={(e) => setFs({ ...fs, nombre: e.target.value })} /></Campo>
-              <Campo label="Empresa"><Input value={fs.empresa} onChange={(e) => setFs({ ...fs, empresa: e.target.value })} placeholder="Contratista" /></Campo>
+              <Campo label="Proveedor" ayuda={contratistas.length === 0 ? "No hay contratistas ni talleres habilitados: se cargan en Proveedores." : undefined}>
+                <select value={fs.proveedorId} onChange={(e) => setFs({ ...fs, proveedorId: e.target.value })} className={CLASE_SELECT}>
+                  <option value="">—</option>
+                  {contratistas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                  {fs.proveedorId && !contratistas.some((c) => c.id === fs.proveedorId) && (
+                    <option value={fs.proveedorId}>{(padronProveedores ?? []).find((p) => p.id === fs.proveedorId)?.nombre ?? "(no habilitado)"}</option>
+                  )}
+                </select>
+              </Campo>
               <div className="grid grid-cols-2 gap-3">
-                <Campo label="Cuño" ayuda="Su estampa en este proyecto.">
+                <Campo label="Cuño" ayuda={fs.id ? "Fijo: cambiarlo lo corrige en todas sus obras." : "Vacío si ya está en el padrón."}>
                   <Input value={fs.cuno} onChange={(e) => setFs({ ...fs, cuno: e.target.value })} className="font-mono uppercase" maxLength={20} />
                 </Campo>
                 <Campo label="Habilitado desde"><Input type="date" value={fs.desde} onChange={(e) => setFs({ ...fs, desde: e.target.value })} /></Campo>

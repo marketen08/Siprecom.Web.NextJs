@@ -4,6 +4,7 @@ import type {
   ApiResponse, Clase, ClaseWrite, ConsultaMatriz, FilaMatriz, ImportPreview, ImportResultado,
   MatrizWrite, Norma, NormaWrite, PersonalEnd, PersonalEndWrite, Pqr, PqrWrite, ResultadoMatriz,
   Soldador, SoldadorWrite, CalificacionWrite, TipoArchivo, Vencimientos, Wps, WpsWrite,
+  Catalogos, CatalogoItem, CatalogoItemWrite, Proveedor, ProveedorWrite,
 } from "@/features/soldadura/types"
 
 /**
@@ -26,6 +27,8 @@ const K = {
   soldadores: ["soldadura", "soldadores"] as const,
   personalEnd: ["soldadura", "personal-end"] as const,
   vencimientos: ["soldadura", "vencimientos"] as const,
+  catalogos: ["soldadura", "catalogos"] as const,
+  proveedores: ["soldadura", "proveedores"] as const,
 }
 
 function useInvalidar(...claves: (readonly string[])[]) {
@@ -131,6 +134,62 @@ export function useVencimientos(dias: number) {
     queryKey: [...K.vencimientos, dias],
     queryFn: async () =>
       (await apiClient.get<ApiResponse<Vencimientos>>(`${BASE}/vencimientos`, { dias })).data,
+  })
+}
+
+// ─── Catálogos generales ────────────────────────────────────────────────
+
+export function useCatalogos() {
+  return useQuery({
+    queryKey: K.catalogos,
+    queryFn: async () => (await apiClient.get<ApiResponse<Catalogos>>(`${BASE}/catalogos`)).data,
+  })
+}
+
+export const catalogoItems = {
+  useCreate: () => {
+    const invalidar = useInvalidar(K.catalogos)
+    return useMutation({
+      mutationFn: (data: CatalogoItemWrite) => apiClient.post<ApiResponse<CatalogoItem>>(`${BASE}/catalogos`, data),
+      onSuccess: invalidar,
+    })
+  },
+  useUpdate: () => {
+    const invalidar = useInvalidar(K.catalogos)
+    return useMutation({
+      mutationFn: ({ id, ...data }: CatalogoItemWrite & { id: string }) =>
+        apiClient.put<ApiResponse<CatalogoItem>>(`${BASE}/catalogos/${id}`, data),
+      onSuccess: invalidar,
+    })
+  },
+  useDelete: () => {
+    const invalidar = useInvalidar(K.catalogos)
+    return useMutation({
+      mutationFn: (id: string) => apiClient.delete(`${BASE}/catalogos/${id}`),
+      onSuccess: invalidar,
+    })
+  },
+}
+
+export function useCargarCatalogosBase() {
+  const invalidar = useInvalidar(K.catalogos)
+  return useMutation({
+    mutationFn: () => apiClient.post<ApiResponse<Catalogos>>(`${BASE}/catalogos/base`, {}),
+    onSuccess: invalidar,
+  })
+}
+
+// ─── Proveedores ────────────────────────────────────────────────────────
+
+/** El padrón entero, con la marca de habilitado en el proyecto. Soldadores y personal de END muestran su nombre. */
+export const proveedores = crud<Proveedor, ProveedorWrite>("proveedores", K.proveedores, [K.soldadores, K.personalEnd])
+
+export function useHabilitarProveedor() {
+  const invalidar = useInvalidar(K.proveedores)
+  return useMutation({
+    mutationFn: ({ id, habilitar }: { id: string; habilitar: boolean }) =>
+      apiClient.post<ApiResponse<Proveedor>>(`${BASE}/proveedores/${id}/${habilitar ? "habilitar" : "deshabilitar"}`, {}),
+    onSuccess: invalidar,
   })
 }
 
