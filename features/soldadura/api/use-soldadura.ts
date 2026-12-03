@@ -29,6 +29,7 @@ const K = {
   soldadores: ["soldadura", "soldadores"] as const,
   personalEnd: ["soldadura", "personal-end"] as const,
   vencimientos: ["soldadura", "vencimientos"] as const,
+  preparacion: ["soldadura", "preparacion"] as const,
   catalogos: ["soldadura", "catalogos"] as const,
   proveedores: ["soldadura", "proveedores"] as const,
 }
@@ -145,6 +146,23 @@ export function useVencimientos(dias: number) {
     queryKey: [...K.vencimientos, dias],
     queryFn: async () =>
       (await apiClient.get<ApiResponse<Vencimientos>>(`${BASE}/vencimientos`, { dias })).data,
+  })
+}
+
+/** Lo que el proyecto tiene que tener antes de soldar, y lo que falta. */
+export interface Prerrequisito {
+  clave: string
+  titulo: string
+  ok: boolean
+  detalle: string
+  faltantes: string[]
+  pantalla: string
+}
+
+export function usePreparacion() {
+  return useQuery({
+    queryKey: K.preparacion,
+    queryFn: async () => (await apiClient.get<ApiResponse<Prerrequisito[]>>(`${BASE}/preparacion`)).data,
   })
 }
 

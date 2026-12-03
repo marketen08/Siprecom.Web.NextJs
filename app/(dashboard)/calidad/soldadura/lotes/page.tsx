@@ -50,7 +50,7 @@ export default function LotesPage() {
     <div className="space-y-4">
       <Encabezado
         titulo="Lotes de soldadura"
-        descripcion="Un lote por soldador y clase, con las juntas de visual aprobada. La muestra la elige el sistema según el porcentaje de la clase; un rechazo agrega juntas del mismo soldador según la norma, y el lote se libera cuando no quedan rechazos sin reparar y reensayar."
+        descripcion="Un lote por soldador y grupo de la Matriz de END (o por clase, si la clase no tiene matriz), con las juntas de visual aprobada. La muestra la elige el sistema según ese porcentaje; un rechazo agrega juntas del mismo soldador según la norma, y el lote se libera cuando no quedan rechazos sin reparar y reensayar."
       />
 
       {parametros && (
@@ -102,7 +102,7 @@ export default function LotesPage() {
               <TableRow key={l.id} className="cursor-pointer" onClick={() => setDetalle(l.id)}>
                 <TableCell className="font-mono font-medium">{l.numero}</TableCell>
                 <TableCell><span className="font-mono">{l.cuno}</span> <span className="text-sm text-muted-foreground">{l.soldador}</span></TableCell>
-                <TableCell className="font-mono text-sm">{l.claseCodigo}</TableCell>
+                <TableCell className="font-mono text-sm">{l.claseCodigo}{l.grupo && <span className="block font-sans text-xs text-muted-foreground">{l.grupo}</span>}</TableCell>
                 <TableCell className="text-sm">{METODO_LABEL[l.metodo]} {l.porcentaje}%</TableCell>
                 <TableCell className="text-right tabular-nums">{l.elegidas} / {l.juntas}{l.pendientes > 0 && <span className="block text-xs text-amber-700">{l.pendientes} pendientes</span>}</TableCell>
                 <TableCell className={`text-right tabular-nums ${l.rechazos > 0 ? "text-red-700" : ""}`}>{l.rechazos}</TableCell>

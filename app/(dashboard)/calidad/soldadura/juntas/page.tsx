@@ -3,9 +3,9 @@
 import { Suspense, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ClipboardCheck, History, Pencil, Plus, Trash2 } from "lucide-react"
+import { AlertTriangle, Ban, ClipboardCheck, History, Pencil, Plus } from "lucide-react"
 
-import { isometricos as apiIsometricos, lineas as apiLineas, useDeleteJunta, useJuntas } from "@/features/soldadura/api/use-juntas"
+import { isometricos as apiIsometricos, lineas as apiLineas, useAnularJunta, useJuntas } from "@/features/soldadura/api/use-juntas"
 import { fechaCorta } from "@/features/soldadura/types"
 import {
   ESTADO_JUNTA, EstadoJunta, OrigenWps, PasadaJunta, ResultadoHabilitacion, type Junta,
@@ -58,8 +58,12 @@ function Juntas() {
     if (!lineaId && listaLineas.length > 0) router.replace(`${pathname}?linea=${listaLineas[0].id}`)
   }, [lineaId, listaLineas, pathname, router])
 
-  const juntas = useJuntas(linea?.id ?? null, hojaId || null)
-  const borrar = useDeleteJunta()
+  const [verAnuladas, setVerAnuladas] = useState(false)
+  const juntas = useJuntas(linea?.id ?? null, hojaId || null, verAnuladas)
+  const anular = useAnularJunta()
+  const [motivo, setMotivo] = useState("")
+  const [desde, setDesde] = useState("")
+  const [hasta, setHasta] = useState("")
   const { padron } = usePermisosSoldadura()
   const [editando, setEditando] = useState<ReturnType<typeof formDeJunta> | null>(null)
   const [aBorrar, setABorrar] = useState<Junta | null>(null)
@@ -70,11 +74,14 @@ function Juntas() {
   const [historialId, setHistorialId] = useState<string | null>(null)
   const [carga, setCarga] = useState<ResultadoCarga | null>(null)
 
-  const todas = useMemo(() => (linea ? juntas.data ?? [] : []), [juntas.data, linea])
+  // Las anuladas se muestran aparte del resto de la cuenta: ya no están en el proceso.
+  const conAnuladas = useMemo(() => (linea ? juntas.data ?? [] : []), [juntas.data, linea])
+  const todas = useMemo(() => conAnuladas.filter((j) => !j.anulada), [conAnuladas])
+  const anuladas = conAnuladas.filter((j) => j.anulada)
   const lista = useMemo(() => {
     const q = buscar.trim().toLowerCase()
-    return todas.filter((j) => !q || [j.identificacion, j.spoolCodigo ?? "", j.testPackCodigo ?? "", ...j.soldadores.map((s) => s.cuno ?? "")].some((v) => v.toLowerCase().includes(q)))
-  }, [todas, buscar])
+    return conAnuladas.filter((j) => !q || [j.identificacion, j.spoolCodigo ?? "", j.testPackCodigo ?? "", ...j.soldadores.map((s) => s.cuno ?? "")].some((v) => v.toLowerCase().includes(q)))
+  }, [conAnuladas, buscar])
 
   const resumen = useMemo(() => ({
     total: todas.length,
@@ -141,6 +148,9 @@ function Juntas() {
           </select>
         </div>
         <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar junta, spool, TestPack o cuño" className="max-w-xs" />
+        <label className="flex items-center gap-1.5 text-sm h-9 select-none">
+          <input type="checkbox" className="h-4 w-4" checked={verAnuladas} onChange={(e) => setVerAnuladas(e.target.checked)} /> Ver anuladas
+        </label>
       </div>
 
       {linea && (
@@ -151,11 +161,22 @@ function Juntas() {
           {resumen.noHabilitadas > 0 && <span className="text-red-700">{resumen.noHabilitadas} con soldador no habilitado</span>}
           {resumen.rechazadas > 0 && <span className="text-red-700">{resumen.rechazadas} rechazadas para reparar</span>}
           <span className="text-green-700">{resumen.liberadas} liberadas</span>
-          <span className="ml-auto flex gap-3 text-xs">
-            <EnlacesRegistro ruta={`lineas/${linea.id}/trazabilidad`} titulo="Trazabilidad" />
-            <EnlacesRegistro ruta={`lineas/${linea.id}/inspeccion-visual`} titulo="Visual" />
-            <EnlacesRegistro ruta={`lineas/${linea.id}/control-parametros`} titulo="Parámetros" />
-          </span>
+          {anuladas.length > 0 && (
+            <span className="text-muted-foreground">
+              {anuladas.length} anulada{anuladas.length !== 1 ? "s" : ""}
+              {anuladas.some((j) => j.anuladaSoldada) && <span className="text-amber-700"> · {anuladas.filter((j) => j.anuladaSoldada).length} ya soldada(s)</span>}
+            </span>
+          )}
+        </div>
+      )}
+      {linea && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs rounded-md border bg-gray-50 px-3 py-2">
+          <span className="font-medium text-sm">Registros{hojaId ? " de la hoja" : " de la línea"}</span>
+          <span className="flex items-center gap-1">desde <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-7 w-36 text-xs" /></span>
+          <span className="flex items-center gap-1">hasta <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-7 w-36 text-xs" /></span>
+          <EnlacesRegistro ruta={`lineas/${linea.id}/trazabilidad${filtroRegistro(hojaId, desde, hasta)}`} titulo="Trazabilidad" />
+          <EnlacesRegistro ruta={`lineas/${linea.id}/inspeccion-visual${filtroRegistro(hojaId, desde, hasta)}`} titulo="Visual" />
+          <EnlacesRegistro ruta={`lineas/${linea.id}/control-parametros${filtroRegistro(hojaId, desde, hasta)}`} titulo="Parámetros" />
         </div>
       )}
       {carga && (
@@ -192,13 +213,19 @@ function Juntas() {
             {juntas.isLoading || lista.length === 0 ? (
               <FilaVacia columnas={10} cargando={juntas.isLoading} vacio={todas.length ? "Ninguna junta coincide." : "La línea no tiene juntas."} />
             ) : lista.map((j) => (
-              <TableRow key={j.id}>
+              <TableRow key={j.id} className={j.anulada ? "opacity-60" : undefined}>
                 <TableCell>
-                  <input type="checkbox" className="h-4 w-4 accent-blue-600" disabled={j.estado === EstadoJunta.Registrada}
+                  <input type="checkbox" className="h-4 w-4 accent-blue-600" disabled={j.anulada || j.estado === EstadoJunta.Registrada}
                     checked={seleccion.has(j.id)} onChange={() => alternar(j.id)} />
                 </TableCell>
                 <TableCell className="font-mono font-medium">
-                  {j.identificacion}
+                  <span className={j.anulada ? "line-through" : undefined}>{j.identificacion}</span>
+                  {j.anulada && (
+                    <span className={`block font-sans text-xs ${j.anuladaSoldada ? "text-amber-700" : "text-muted-foreground"}`} title={j.motivoAnulacion ?? undefined}>
+                      {j.anuladaSoldada && <AlertTriangle className="inline h-3 w-3 mr-0.5 -mt-0.5" />}
+                      Anulada {j.fechaAnulacion ? fechaCorta(j.fechaAnulacion) : ""}{j.anuladaSoldada ? " · estaba soldada" : ""}: {j.motivoAnulacion}
+                    </span>
+                  )}
                   <span className="block font-sans text-xs text-muted-foreground">
                     {[j.lugar, j.spoolCodigo && `spool ${j.spoolCodigo}`, j.testPackCodigo && `TP ${j.testPackCodigo}`, j.claseCodigo].filter(Boolean).join(" · ") || "—"}
                   </span>
@@ -225,13 +252,13 @@ function Juntas() {
                   <Button size="icon" variant="ghost" className="h-8 w-8" title="Historial, reparación y controles" onClick={() => setHistorialId(j.id)}>
                     <History className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!padron || !linea} title="Editar"
+                  <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!padron || !linea || j.anulada} title="Editar"
                     onClick={() => linea && setEditando(formDeJunta(linea, j))}>
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600" disabled={!padron} title="Eliminar"
-                    onClick={() => { setError(null); setABorrar(j) }}>
-                    <Trash2 className="h-4 w-4" />
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600" disabled={!padron || j.anulada} title="Anular"
+                    onClick={() => { setError(null); setMotivo(""); setABorrar(j) }}>
+                    <Ban className="h-4 w-4" />
                   </Button>
                 </TableCell>
               </TableRow>
@@ -249,15 +276,36 @@ function Juntas() {
 
       <ConfirmarBorrado
         abierto={aBorrar !== null}
-        titulo="Eliminar junta"
-        descripcion={<>¿Eliminar la junta <strong>{aBorrar?.identificacion}</strong>? Sus soldaduras dejan de contar para la continuidad de los soldadores.</>}
-        pendiente={borrar.isPending}
+        titulo="Anular junta"
+        descripcion={
+          <span className="block space-y-2">
+            <span className="block">
+              La junta <strong>{aBorrar?.identificacion}</strong> sale del proceso pero no se borra: queda con las anuladas y su número no se reutiliza.
+              {aBorrar?.fechaSoldadura && <strong className="block text-amber-700 mt-1">Ya está soldada: va a quedar marcada con alerta.</strong>}
+            </span>
+            <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo (corte, cambio de ingeniería…)" autoFocus />
+          </span>
+        }
+        pendiente={anular.isPending}
         error={error}
         onCancelar={() => setABorrar(null)}
-        onConfirmar={async () => { try { await borrar.mutateAsync(aBorrar!.id); setABorrar(null) } catch (e) { setError((e as Error).message) } }}
+        onConfirmar={async () => {
+          if (!motivo.trim()) { setError("El motivo es obligatorio."); return }
+          try { await anular.mutateAsync({ id: aBorrar!.id, motivo: motivo.trim() }); setABorrar(null) } catch (e) { setError((e as Error).message) }
+        }}
       />
     </div>
   )
+}
+
+/** Query string del recorte de un registro: la hoja elegida y el rango de fechas. */
+function filtroRegistro(hojaId: string, desde: string, hasta: string): string {
+  const p = new URLSearchParams()
+  if (hojaId) p.set("isometricoId", hojaId)
+  if (desde) p.set("desde", desde)
+  if (hasta) p.set("hasta", hasta)
+  const s = p.toString()
+  return s ? `?${s}` : ""
 }
 
 /** Cuños de las pasadas pedidas, coloreados por el resultado de la habilitación. */

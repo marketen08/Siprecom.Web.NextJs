@@ -241,6 +241,12 @@ export interface Junta {
   soldadores: JuntaSoldador[]
   lotes: { id: string; texto: string }[]
   datosAdicionales: Record<string, string>
+  /** Anulada (corte, cambio de ingeniería): fuera del proceso, nunca borrada. */
+  anulada: boolean
+  motivoAnulacion: string | null
+  fechaAnulacion: string | null
+  /** Se anuló ya soldada: alerta. */
+  anuladaSoldada: boolean
   habilitacion: ResultadoHabilitacion | null
 }
 
@@ -341,9 +347,40 @@ export interface TestPackWrite {
   descripcion?: string | null
 }
 
+export enum EstadoTestPack {
+  Abierto = 0,
+  Liberado = 1,
+}
+
+export enum ResultadoPrueba {
+  Aprobada = 0,
+  Rechazada = 1,
+}
+
 export interface TestPack extends TestPackWrite {
   id: string
   juntas: number
+  juntasLiberadas: number
+  estado: EstadoTestPack
+  /** Todas sus juntas liberadas: se puede hacer la prueba hidráulica. */
+  listo: boolean
+  fechaLiberacion: string | null
+  pruebas: number
+}
+
+export interface PruebaHidraulicaWrite {
+  fecha: string
+  /** bar */
+  presion?: number | null
+  duracionMinutos?: number | null
+  medio?: string | null
+  resultado: ResultadoPrueba
+  inspector?: string | null
+  observaciones?: string | null
+}
+
+export interface PruebaHidraulica extends PruebaHidraulicaWrite {
+  id: string
 }
 
 /** Valida el código de hoja como el backend: cuatro letras. */

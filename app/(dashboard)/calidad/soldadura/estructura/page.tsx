@@ -3,9 +3,10 @@
 import { useState } from "react"
 import { Pencil, Plus, Trash2 } from "lucide-react"
 
-import { tablasProyecto as apiTablas, testpacks as apiTestpacks } from "@/features/soldadura/api/use-juntas"
+import { tablasProyecto as apiTablas } from "@/features/soldadura/api/use-juntas"
 import { TABLA_PROYECTO_LABEL, TablaProyecto } from "@/features/soldadura/types-juntas"
 import { CamposAdicionalesAdmin } from "@/features/soldadura/components/campos-adicionales-admin"
+import { TestPacksAdmin } from "@/features/soldadura/components/testpacks-admin"
 import {
   Campo, ConfirmarBorrado, Encabezado, ErrorTexto, FilaVacia, opcional, usePermisosSoldadura,
 } from "@/features/soldadura/components/comunes"
@@ -35,7 +36,7 @@ interface Fila {
 }
 
 const PESTANIAS: { valor: Pestania; label: string; ayuda: string }[] = [
-  { valor: "TP", label: "TestPacks", ayuda: "Los paquetes de prueba hidráulica. Cada junta dice en qué TestPack se prueba." },
+  { valor: "TP", label: "TestPacks", ayuda: "Los paquetes de prueba hidráulica. Cada junta dice en qué TestPack se prueba. El pack está listo cuando todas sus juntas están liberadas; la prueba aprobada lo libera." },
   { valor: TablaProyecto.SubArea, label: "Subáreas", ayuda: "Subdivisiones del área para ordenar las hojas de isométrico. El área es la de la plataforma." },
   { valor: TablaProyecto.Cuadernillo, label: "Cuadernillos", ayuda: "Los cuadernillos en que se agrupan las hojas de isométrico." },
   { valor: "CAMPOS", label: "Campos adicionales", ayuda: "Las columnas Data1, Data2… del programa: cada proyecto les pone nombre y tipo. Aparecen en las fichas de isométrico o de junta y en el Excel." },
@@ -46,27 +47,21 @@ const PESTANIAS: { valor: Pestania; label: string; ayuda: string }[] = [
  * módulo no están acá porque se toman de la plataforma.
  */
 export default function EstructuraPage() {
-  const testpacks = apiTestpacks.useList()
   const tablas = apiTablas.useList()
-  const crearTp = apiTestpacks.useCreate()
-  const actualizarTp = apiTestpacks.useUpdate()
-  const borrarTp = apiTestpacks.useDelete()
   const crearTabla = apiTablas.useCreate()
   const actualizarTabla = apiTablas.useUpdate()
   const borrarTabla = apiTablas.useDelete()
-  const { parametros, padron } = usePermisosSoldadura()
+  const { parametros } = usePermisosSoldadura()
 
   const [pestania, setPestania] = useState<Pestania>("TP")
   const [form, setForm] = useState<Form | null>(null)
   const [aBorrar, setABorrar] = useState<Fila | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  // Los TestPacks los carga también quien carga juntas; las tablas, Supervisor o más.
-  const puede = pestania === "TP" ? padron : parametros
-  const cargando = pestania === "TP" ? testpacks.isLoading : tablas.isLoading
-  const filas: Fila[] = pestania === "TP"
-    ? (testpacks.data ?? []).map((t) => ({ id: t.id, codigo: t.codigo, descripcion: t.descripcion ?? null, uso: `${t.juntas} juntas`, enUso: t.juntas > 0 }))
-    : pestania === "CAMPOS" ? []
+  // Las tablas, Supervisor o más. Los TestPacks y los campos tienen su propio componente.
+  const puede = parametros
+  const cargando = tablas.isLoading
+  const filas: Fila[] = pestania === "TP" || pestania === "CAMPOS" ? []
     : (tablas.data ?? []).filter((t) => t.tabla === pestania)
         .map((t) => ({ id: t.id, codigo: t.codigo, descripcion: t.descripcion ?? null, uso: t.enUso ? "Sí" : "No", enUso: t.enUso }))
   const info = PESTANIAS.find((p) => p.valor === pestania)!
@@ -76,20 +71,15 @@ export default function EstructuraPage() {
     setError(null)
     const base = { codigo: form.codigo.trim(), descripcion: opcional(form.descripcion) }
     try {
-      if (form.pestania === "CAMPOS") return
-      if (form.pestania === "TP") {
-        if (form.id) await actualizarTp.mutateAsync({ id: form.id, ...base })
-        else await crearTp.mutateAsync(base)
-      } else {
-        const payload = { ...base, tabla: form.pestania }
-        if (form.id) await actualizarTabla.mutateAsync({ id: form.id, ...payload })
-        else await crearTabla.mutateAsync(payload)
-      }
+      if (form.pestania === "CAMPOS" || form.pestania === "TP") return
+      const payload = { ...base, tabla: form.pestania }
+      if (form.id) await actualizarTabla.mutateAsync({ id: form.id, ...payload })
+      else await crearTabla.mutateAsync(payload)
       setForm(null)
     } catch (e) { setError((e as Error).message) }
   }
 
-  const guardando = crearTp.isPending || actualizarTp.isPending || crearTabla.isPending || actualizarTabla.isPending
+  const guardando = crearTabla.isPending || actualizarTabla.isPending
   const nombre = (p: Pestania) => (p === "TP" ? "TestPack" : p === "CAMPOS" ? "Campo" : TABLA_PROYECTO_LABEL[p])
 
   return (
@@ -98,7 +88,7 @@ export default function EstructuraPage() {
         titulo="Estructura del proyecto"
         descripcion="TestPacks, subáreas y cuadernillos del proyecto. Área y módulo se toman de la plataforma."
       >
-        {pestania !== "CAMPOS" && (
+        {pestania !== "CAMPOS" && pestania !== "TP" && (
           <Button className="gap-2" disabled={!puede} onClick={() => { setError(null); setForm({ pestania, codigo: "", descripcion: "" }) }}>
             <Plus className="h-4 w-4" /> Nuevo {nombre(pestania).toLowerCase()}
           </Button>
@@ -115,7 +105,7 @@ export default function EstructuraPage() {
       </div>
       <p className="text-sm text-muted-foreground">{info.ayuda}</p>
 
-      {pestania === "CAMPOS" ? <CamposAdicionalesAdmin /> : <>
+      {pestania === "CAMPOS" ? <CamposAdicionalesAdmin /> : pestania === "TP" ? <TestPacksAdmin /> : <>
       {!form && !aBorrar && <ErrorTexto error={error} />}
 
       <div className="rounded-lg border bg-white overflow-hidden">
@@ -124,7 +114,7 @@ export default function EstructuraPage() {
             <TableRow>
               <TableHead className="w-40 font-semibold text-gray-700">Código</TableHead>
               <TableHead className="font-semibold text-gray-700">Descripción</TableHead>
-              <TableHead className="w-28 font-semibold text-gray-700">{pestania === "TP" ? "Juntas" : "En uso"}</TableHead>
+              <TableHead className="w-28 font-semibold text-gray-700">En uso</TableHead>
               <TableHead className="w-28 font-semibold text-gray-700 text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
@@ -178,13 +168,12 @@ export default function EstructuraPage() {
         abierto={aBorrar !== null}
         titulo={`Eliminar ${nombre(pestania).toLowerCase()}`}
         descripcion={<>¿Eliminar <strong>{aBorrar?.codigo}</strong>?</>}
-        pendiente={borrarTp.isPending || borrarTabla.isPending}
+        pendiente={borrarTabla.isPending}
         error={error}
         onCancelar={() => setABorrar(null)}
         onConfirmar={async () => {
           try {
-            if (pestania === "TP") await borrarTp.mutateAsync(aBorrar!.id)
-            else await borrarTabla.mutateAsync(aBorrar!.id)
+            await borrarTabla.mutateAsync(aBorrar!.id)
             setABorrar(null)
           } catch (e) { setError((e as Error).message) }
         }}

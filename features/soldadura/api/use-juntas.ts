@@ -3,7 +3,7 @@ import { apiClient } from "@/lib/api-client"
 import type { ApiResponse, ImportPreview, ImportResultado } from "@/features/soldadura/types"
 import type {
   Habilitacion, Isometrico, IsometricoWrite, Junta, JuntaWrite, Linea, LineaWrite, Lote, LoteWrite, Opcion, Pieza, PiezaWrite,
-  CampoAdicional, CampoAdicionalWrite, Spool, SpoolWrite, TablaProyectoItem, TablaProyectoWrite, TestPack, TestPackWrite, ValidarSoldador,
+  CampoAdicional, CampoAdicionalWrite, PruebaHidraulica, PruebaHidraulicaWrite, Spool, SpoolWrite, TablaProyectoItem, TablaProyectoWrite, TestPack, TestPackWrite, ValidarSoldador,
 } from "@/features/soldadura/types-juntas"
 
 /**
@@ -74,6 +74,25 @@ export const testpacks = crud<TestPack, TestPackWrite>("testpacks", K.testpacks,
 export const camposAdicionales = crud<CampoAdicional, CampoAdicionalWrite>("campos-adicionales", K.campos, [K.isometricos, K.juntas])
 export const tablasProyecto = crud<TablaProyectoItem, TablaProyectoWrite>("tablas", K.tablas, [K.isometricos])
 
+/** Historial de pruebas hidráulicas de un pack. */
+export function usePruebas(testPackId: string | null) {
+  return useQuery({
+    queryKey: [...K.testpacks, testPackId, "pruebas"],
+    queryFn: async () => (await apiClient.get<ApiResponse<PruebaHidraulica[]>>(`${BASE}/testpacks/${testPackId}/pruebas`)).data,
+    enabled: !!testPackId,
+  })
+}
+
+/** Registra la prueba hidráulica. Aprobada, libera el pack: cambia su estado y lo que acepta la junta. */
+export function useRegistrarPrueba() {
+  const invalidar = useInvalidar(K.testpacks, K.juntas)
+  return useMutation({
+    mutationFn: ({ testPackId, ...data }: PruebaHidraulicaWrite & { testPackId: string }) =>
+      apiClient.post<ApiResponse<TestPack>>(`${BASE}/testpacks/${testPackId}/pruebas`, data),
+    onSuccess: invalidar,
+  })
+}
+
 /** Áreas y módulos de la plataforma en el proyecto, para elegirlos en la hoja. */
 export function useAreasModulos() {
   return useQuery({
@@ -86,12 +105,13 @@ export const lotes = crud<Lote, LoteWrite>("consumibles", K.lotes, [K.juntas])
 
 const AFECTA_JUNTA = [K.lineas, K.lotes, K.piezas, K.vencimientos, K.soldadores, K.isometricos, K.spools, K.testpacks]
 
-export function useJuntas(lineaId: string | null, isometricoId: string | null = null) {
+export function useJuntas(lineaId: string | null, isometricoId: string | null = null, incluirAnuladas = false) {
   const params: Record<string, string> = {}
   if (lineaId) params.lineaId = lineaId
   if (isometricoId) params.isometricoId = isometricoId
+  if (incluirAnuladas) params.incluirAnuladas = "true"
   return useQuery({
-    queryKey: [...K.juntas, lineaId ?? "todas", isometricoId ?? "todas"],
+    queryKey: [...K.juntas, lineaId ?? "todas", isometricoId ?? "todas", incluirAnuladas],
     queryFn: async () =>
       (await apiClient.get<ApiResponse<Junta[]>>(`${BASE}/juntas`, Object.keys(params).length ? params : undefined)).data,
   })
@@ -113,10 +133,11 @@ export function useUpdateJunta() {
   })
 }
 
-export function useDeleteJunta() {
+/** Anula la junta con su motivo. No se borra: queda visible con las anuladas. */
+export function useAnularJunta() {
   const invalidar = useInvalidar(K.juntas, ...AFECTA_JUNTA)
   return useMutation({
-    mutationFn: (id: string) => apiClient.delete(`${BASE}/juntas/${id}`),
+    mutationFn: ({ id, motivo }: { id: string; motivo: string }) => apiClient.post(`${BASE}/juntas/${id}/anular`, { motivo }),
     onSuccess: invalidar,
   })
 }

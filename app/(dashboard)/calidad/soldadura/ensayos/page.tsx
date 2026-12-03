@@ -6,6 +6,7 @@ import { FlaskConical, Send } from "lucide-react"
 import { personalEnd as apiPersonalEnd } from "@/features/soldadura/api/use-soldadura"
 import { useCrearInforme, useCrearSolicitud, useInformes, usePendientes, useSolicitudes } from "@/features/soldadura/api/use-inspeccion"
 import { DescargaRegistro } from "@/features/soldadura/components/descarga-registro"
+import { SelectorLaboratorio, type Laboratorio } from "@/features/soldadura/components/selector-laboratorio"
 import { fechaCorta } from "@/features/soldadura/types"
 import {
   METODO_LABEL, METODOS_LOTE, MOTIVO_LABEL, MetodoEnsayo, ResultadoEnsayo, type Ensayo, type ResultadoCarga,
@@ -172,14 +173,16 @@ export default function EnsayosPage() {
 
 function PedidoSheet({ ensayos, onCerrar }: { ensayos: Ensayo[]; onCerrar: (ok?: boolean) => void }) {
   const crear = useCrearSolicitud()
-  const [f, setF] = useState({ fecha: hoy(), laboratorio: "", solicitadoPor: "", observaciones: "" })
+  const [f, setF] = useState({ fecha: hoy(), solicitadoPor: "", observaciones: "" })
+  const [lab, setLab] = useState<Laboratorio>({ proveedorId: "", texto: "" })
+  const [labOtro, setLabOtro] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function guardar() {
     setError(null)
     try {
       await crear.mutateAsync({
-        fecha: f.fecha, laboratorio: f.laboratorio.trim() || null, solicitadoPor: f.solicitadoPor.trim() || null,
+        fecha: f.fecha, proveedorId: lab.proveedorId || null, laboratorio: labOtro ? lab.texto.trim() || null : null, solicitadoPor: f.solicitadoPor.trim() || null,
         observaciones: f.observaciones.trim() || null, ensayoIds: ensayos.map((e) => e.id),
       })
       onCerrar(true)
@@ -195,7 +198,7 @@ function PedidoSheet({ ensayos, onCerrar }: { ensayos: Ensayo[]; onCerrar: (ok?:
         </SheetHeader>
         <div className="mt-6 px-4 space-y-3">
           <Campo label="Fecha"><Input type="date" value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} /></Campo>
-          <Campo label="Laboratorio"><Input value={f.laboratorio} onChange={(e) => setF({ ...f, laboratorio: e.target.value })} /></Campo>
+          <Campo label="Laboratorio"><SelectorLaboratorio valor={lab} onChange={setLab} otro={labOtro} onOtro={setLabOtro} /></Campo>
           <Campo label="Solicitado por"><Input value={f.solicitadoPor} onChange={(e) => setF({ ...f, solicitadoPor: e.target.value })} /></Campo>
           <Campo label="Observaciones"><Input value={f.observaciones} onChange={(e) => setF({ ...f, observaciones: e.target.value })} /></Campo>
           <ErrorTexto error={error} />
@@ -212,7 +215,9 @@ function PedidoSheet({ ensayos, onCerrar }: { ensayos: Ensayo[]; onCerrar: (ok?:
 function InformeSheet({ pendientes, onCerrar }: { pendientes: Ensayo[]; onCerrar: (r?: ResultadoCarga) => void }) {
   const crear = useCrearInforme()
   const personal = apiPersonalEnd.useList()
-  const [f, setF] = useState({ numero: "", metodo: MetodoEnsayo.RT, fecha: hoy(), laboratorio: "", personalEndId: "" })
+  const [f, setF] = useState({ numero: "", metodo: MetodoEnsayo.RT, fecha: hoy(), personalEndId: "" })
+  const [lab, setLab] = useState<Laboratorio>({ proveedorId: "", texto: "" })
+  const [labOtro, setLabOtro] = useState(false)
   const [items, setItems] = useState<Record<string, { incluir: boolean; resultado: ResultadoEnsayo; defecto: string }>>({})
   const [error, setError] = useState<string | null>(null)
 
@@ -225,7 +230,8 @@ function InformeSheet({ pendientes, onCerrar }: { pendientes: Ensayo[]; onCerrar
     setError(null)
     try {
       const r = await crear.mutateAsync({
-        numero: f.numero.trim(), metodo: f.metodo, fecha: f.fecha, laboratorio: f.laboratorio.trim() || null, personalEndId: f.personalEndId || null,
+        numero: f.numero.trim(), metodo: f.metodo, fecha: f.fecha, proveedorId: lab.proveedorId || null, laboratorio: labOtro ? lab.texto.trim() || null : null,
+        personalEndId: f.personalEndId || null,
         items: elegidos.map((e) => ({ ensayoId: e.id, resultado: item(e.id).resultado, defecto: item(e.id).resultado === ResultadoEnsayo.Rechazada ? item(e.id).defecto.trim() : null })),
       })
       onCerrar(r)
@@ -248,7 +254,7 @@ function InformeSheet({ pendientes, onCerrar }: { pendientes: Ensayo[]; onCerrar
               </select>
             </Campo>
             <Campo label="Fecha"><Input type="date" value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} /></Campo>
-            <Campo label="Laboratorio"><Input value={f.laboratorio} onChange={(e) => setF({ ...f, laboratorio: e.target.value })} /></Campo>
+            <Campo label="Laboratorio" ayuda="Vacío: el de la persona que evaluó."><SelectorLaboratorio valor={lab} onChange={setLab} otro={labOtro} onOtro={setLabOtro} /></Campo>
             <Campo label="Evaluó" className="col-span-2">
               <select value={f.personalEndId} onChange={(e) => setF({ ...f, personalEndId: e.target.value })} className={CLASE_SELECT}>
                 <option value="">—</option>

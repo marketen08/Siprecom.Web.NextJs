@@ -147,6 +147,7 @@ export const menu: MenuItem[] = [
         requiereFuncionalidad: "CALIDAD_SOLDADURA",
         children: [
           { label: "Vencimientos", href: "/calidad/soldadura" },
+          { label: "Preparación",  href: "/calidad/soldadura/preparacion" },
           { label: "Juntas",       href: "/calidad/soldadura/juntas" },
           {
             label: "Inspección y ensayos",
