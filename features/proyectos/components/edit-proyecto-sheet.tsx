@@ -4,6 +4,7 @@ import { useOpenProyecto } from "../hooks/use-open-proyecto"
 import { useGetProyecto } from "../api/use-get-proyecto"
 import { useUpdateProyecto } from "../api/use-update-proyecto"
 import { ProyectoForm } from "./proyecto-form"
+import { CambiarEstadoProyecto } from "./cambiar-estado-proyecto"
 import type { ProyectoFormValues } from "../schema"
 
 import {
@@ -27,7 +28,6 @@ export function EditProyectoSheet() {
         nombre: values.nombre,
         clienteId: values.clienteId,
         contratistaId: values.contratistaId,
-        estado: values.estado as 1 | 2 | 3 | 4 | 5 | 6 | 7,
         observaciones: values.observaciones,
       },
       { onSuccess: close }
@@ -47,12 +47,17 @@ export function EditProyectoSheet() {
           {isLoading ? (
             <p className="text-sm text-muted-foreground">Cargando...</p>
           ) : proyecto ? (
-            <ProyectoForm
-              defaultValues={proyecto}
-              onSubmit={onSubmit}
-              isPending={mutation.isPending}
-              onCancel={close}
-            />
+            <div className="space-y-6">
+              {/* Aparte del form: el estado no viaja en el PUT de edición. */}
+              <CambiarEstadoProyecto proyecto={proyecto} />
+              <ProyectoForm
+                defaultValues={proyecto}
+                onSubmit={onSubmit}
+                isPending={mutation.isPending}
+                onCancel={close}
+                mostrarEstado={false}
+              />
+            </div>
           ) : (
             <p className="text-sm text-destructive">No se pudo cargar el proyecto.</p>
           )}

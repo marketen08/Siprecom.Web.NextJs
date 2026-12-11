@@ -43,6 +43,14 @@ interface ProyectoFormProps {
   onCancel: () => void
   /** Si true, muestra la sección "Heredar de proyecto" + checkboxes. Default: false. */
   mostrarClonado?: boolean
+  /**
+   * Si el form incluye el select de Estado. Default: true (el alta lo elige).
+   *
+   * En edición va en false: el PUT no acepta `estado` desde HF-010 del pentest, así
+   * que un select acá prometía algo que el backend descartaba. La transición se hace
+   * con <CambiarEstadoProyecto />, que valida contra la matriz del backend.
+   */
+  mostrarEstado?: boolean
 }
 
 /** Valor del combobox para "sin plantilla". El form guarda "" en ese caso. */
@@ -54,6 +62,7 @@ export function ProyectoForm({
   isPending,
   onCancel,
   mostrarClonado = false,
+  mostrarEstado = true,
 }: ProyectoFormProps) {
   const { data: clientesData, isLoading: loadingClientes } = useGetClientesSelect()
   const { data: proyectosData, isLoading: loadingProyectos } = useGetProyectosSelect()
@@ -154,36 +163,38 @@ export function ProyectoForm({
             )}
           />
 
-          <FormField
-            control={form.control}
-            name="estado"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Estado</FormLabel>
-                <Select
-                  disabled={isPending}
-                  onValueChange={(v) => v && field.onChange(parseInt(v, 10))}
-                  value={String(field.value)}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Seleccioná un estado">
-                        {ESTADO_PROYECTO[field.value as keyof typeof ESTADO_PROYECTO] ?? "Seleccioná un estado"}
-                      </SelectValue>
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {Object.entries(ESTADO_PROYECTO).map(([key, label]) => (
-                      <SelectItem key={key} value={key}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          {mostrarEstado && (
+            <FormField
+              control={form.control}
+              name="estado"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Estado</FormLabel>
+                  <Select
+                    disabled={isPending}
+                    onValueChange={(v) => v && field.onChange(parseInt(v, 10))}
+                    value={String(field.value)}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Seleccioná un estado">
+                          {ESTADO_PROYECTO[field.value as keyof typeof ESTADO_PROYECTO] ?? "Seleccioná un estado"}
+                        </SelectValue>
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {Object.entries(ESTADO_PROYECTO).map(([key, label]) => (
+                        <SelectItem key={key} value={key}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
 
           <FormField
             control={form.control}
