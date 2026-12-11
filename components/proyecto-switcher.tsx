@@ -125,10 +125,17 @@ export function ProyectoSwitcher() {
 
   if (!proyectos || proyectos.length === 0) return null
 
-  // Si solo tiene un proyecto, mostrar estático sin dropdown. El `title` es por los
-  // nombres largos: la barra tiene un ancho fijo, así que el texto se recorta y la
-  // única forma de leerlo completo es el tooltip del navegador.
-  if (proyectos.length === 1) {
+  // Si solo tiene un proyecto Y es el activo, mostrar estático sin dropdown. El
+  // `title` es por los nombres largos: la barra tiene un ancho fijo, así que el texto
+  // se recorta y la única forma de leerlo completo es el tooltip del navegador.
+  //
+  // El `esActivo` no estaba y era un callejón sin salida: con un solo proyecto que NO
+  // fuera el activo —pasa al reactivarle a un usuario un acceso que le habían quitado,
+  // porque la baja le deja el activo en null— el chip mostraba el nombre como si
+  // estuviera adentro, pero el backend le contestaba "El usuario no tiene un proyecto
+  // asignado" en cada pantalla y acá no había dropdown para elegirlo. Cuando no es el
+  // activo cae al popover de abajo, que con un solo ítem alcanza para activarlo.
+  if (proyectos.length === 1 && proyectos[0].esActivo) {
     return (
       <div
         className="flex items-center gap-2 px-3 h-8 rounded-md border border-gray-200 text-sm text-gray-700"
@@ -153,18 +160,28 @@ export function ProyectoSwitcher() {
           // El nombre completo en el tooltip: en la barra siempre va recortado, y el
           // recorte se come justo el final, que es donde los nombres de proyecto se
           // diferencian entre sí.
-          title={proyectoActivo?.nombre ?? "Sin proyecto"}
-          className="flex items-center gap-2 px-3 h-8 rounded-md border border-gray-200 text-sm text-gray-700 bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed outline-none cursor-pointer"
+          title={proyectoActivo?.nombre ?? "Ningún proyecto activo — elegí uno"}
+          className={cn(
+            "flex items-center gap-2 px-3 h-8 rounded-md border text-sm transition-colors outline-none cursor-pointer",
+            "disabled:opacity-50 disabled:cursor-not-allowed",
+            // Sin activo no es un estado neutro: hasta que elija, las pantallas con
+            // alcance de proyecto no le muestran nada. Que el chip lo grite.
+            proyectoActivo
+              ? "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100",
+          )}
         >
           {isUpdating ? (
             <Loader2 className="h-4 w-4 animate-spin shrink-0 text-blue-900" />
           ) : (
-            <FolderOpen className="h-4 w-4 text-blue-900 shrink-0" />
+            <FolderOpen
+              className={cn("h-4 w-4 shrink-0", proyectoActivo ? "text-blue-900" : "text-amber-600")}
+            />
           )}
           {/* Se ensancha con el viewport: en un monitor hay lugar para el nombre
               entero, y era una lástima recortarlo a 11rem por el ancho del celular. */}
           <span className="max-w-32 sm:max-w-48 lg:max-w-72 truncate hidden sm:block">
-            {proyectoActivo?.nombre ?? "Sin proyecto"}
+            {proyectoActivo?.nombre ?? "Elegí un proyecto"}
           </span>
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </button>
