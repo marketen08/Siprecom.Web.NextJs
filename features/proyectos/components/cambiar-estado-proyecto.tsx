@@ -22,7 +22,13 @@ import { ESTADO_PROYECTO, type EstadoProyecto, type Proyecto } from "../types"
  */
 export function CambiarEstadoProyecto({ proyecto }: { proyecto: Proyecto }) {
   const mutation = useUpdateProyectoEstado(proyecto.id)
-  const destinos = proyecto.estadosPosibles ?? []
+
+  // undefined y [] NO son lo mismo, y confundirlos muestra algo falso: [] es un
+  // estado final de verdad, undefined es un backend que todavía no manda el campo
+  // —el front de un sitio puede deployarse antes que su API—. Tratando undefined
+  // como [] la pantalla le diría "es un estado final" a todos los proyectos.
+  const destinos = proyecto.estadosPosibles
+  const backendSinSoporte = destinos === undefined
 
   return (
     <div className="rounded-lg border p-4 space-y-3">
@@ -36,7 +42,11 @@ export function CambiarEstadoProyecto({ proyecto }: { proyecto: Proyecto }) {
         <Badge variant="secondary">{ESTADO_PROYECTO[proyecto.estado] ?? proyecto.estado}</Badge>
       </div>
 
-      {destinos.length === 0 ? (
+      {backendSinSoporte ? (
+        <p className="text-xs text-muted-foreground">
+          El cambio de estado todavía no está disponible en este servidor.
+        </p>
+      ) : destinos.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           Un proyecto {ESTADO_PROYECTO[proyecto.estado] ?? proyecto.estado} no cambia de
           estado: es un estado final.
