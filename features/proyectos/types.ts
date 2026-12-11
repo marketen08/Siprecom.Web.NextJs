@@ -19,6 +19,12 @@ export interface Proyecto {
   contratistaNombre: string | null
   estado: EstadoProyecto
   estadoTexto: string
+  /**
+   * Estados a los que este proyecto puede pasar hoy, calculados por el backend desde
+   * la misma matriz que valida el PATCH. La UI del cambio de estado se arma con esto
+   * para no repetir la tabla de transiciones acá. Vacío = estado final (Cerrado).
+   */
+  estadosPosibles?: EstadoProyecto[]
   observaciones: string
   /**
    * Equipo de administración del que el proyecto toma su catálogo de planillas (las de ese
@@ -101,11 +107,16 @@ export interface ProyectoCreateInput {
   piePlantillaIds?: string[]
 }
 
+/**
+ * Body del PUT de edición. NO lleva `estado`: el backend no lo acepta y la transición
+ * va por PATCH /proyectos/{id}/estado (ver useUpdateProyectoEstado). Mandarlo acá no
+ * fallaba, simplemente se descartaba en silencio — por eso un proyecto no se podía
+ * cancelar y la pantalla contestaba 200.
+ */
 export interface ProyectoUpdateInput {
   nombre: string
   clienteId: string
   contratistaId: string
-  estado: EstadoProyecto
   observaciones: string
   apsTagProperties?: string | null
 }
