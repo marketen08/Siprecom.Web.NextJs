@@ -21,8 +21,10 @@ interface ResumenInstalacion {
   usuariosTotal: number
   usuariosActivos30Dias: number
   usuariosPorRol: Conteo[]
-  licenciasBase: number
-  picoConcurrenciaMes: number
+  /** Null salvo para SuperAdmin: son datos de la relación comercial. */
+  licenciasBase: number | null
+  /** Null salvo para SuperAdmin. Ojo: 0 es un dato real (todavía no se muestreó), null es "no corresponde". */
+  picoConcurrenciaMes: number | null
   mailSuperAdminActivo: boolean
   mailAdminGlobalActivo: boolean
   destinatariosDelSemanal: number
@@ -161,15 +163,20 @@ export default function ResumenInstalacionPage() {
             <Desglose titulo="Usuarios por rol" items={data.usuariosPorRol} icono={Users} />
           </div>
 
+          {/* La tarjeta de concurrencia sólo existe si el backend mandó los datos, y
+              sólo se los manda al SuperAdmin. Se chequea contra null y no por
+              falsy: un pico de 0 es un dato real y tiene que mostrarse. */}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Card className="p-4">
-              <p className="text-sm font-semibold text-gray-900">Concurrencia</p>
-              <p className="mt-2 text-sm text-gray-700">
-                Pico del mes en curso:{" "}
-                <span className="font-semibold">{data.picoConcurrenciaMes}</span> sobre{" "}
-                <span className="font-semibold">{data.licenciasBase}</span> licencias base.
-              </p>
-            </Card>
+            {data.picoConcurrenciaMes !== null && data.licenciasBase !== null && (
+              <Card className="p-4">
+                <p className="text-sm font-semibold text-gray-900">Concurrencia</p>
+                <p className="mt-2 text-sm text-gray-700">
+                  Pico del mes en curso:{" "}
+                  <span className="font-semibold">{data.picoConcurrenciaMes}</span> sobre{" "}
+                  <span className="font-semibold">{data.licenciasBase}</span> licencias base.
+                </p>
+              </Card>
+            )}
 
             <Card className="p-4">
               <p className="text-sm font-semibold text-gray-900">Resumen semanal por mail</p>
