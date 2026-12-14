@@ -13,6 +13,11 @@ export type EstadoProyecto = keyof typeof ESTADO_PROYECTO
 export interface Proyecto {
   id: string
   nombre: string
+  /**
+   * Código corto del proyecto ("C-5064"). Opcional y único entre los proyectos activos.
+   * Null = sin código: todo lo que lo muestra cae al nombre.
+   */
+  codigo: string | null
   clienteId: string
   clienteNombre: string | null
   contratistaId: string
@@ -97,6 +102,7 @@ export interface ProyectoClonOptions {
 
 export interface ProyectoCreateInput {
   nombre: string
+  codigo?: string | null
   clienteId: string
   contratistaId: string
   estado: EstadoProyecto
@@ -115,6 +121,8 @@ export interface ProyectoCreateInput {
  */
 export interface ProyectoUpdateInput {
   nombre: string
+  /** Vacío o null borra el código. */
+  codigo?: string | null
   clienteId: string
   contratistaId: string
   observaciones: string

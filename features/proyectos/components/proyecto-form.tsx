@@ -23,6 +23,7 @@ import { Separator } from "@/components/ui/separator"
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -82,6 +83,7 @@ export function ProyectoForm({
     resolver: zodResolver(proyectoSchema),
     defaultValues: {
       nombre: defaultValues?.nombre ?? "",
+      codigo: defaultValues?.codigo ?? "",
       clienteId: defaultValues?.clienteId ?? "",
       contratistaId: defaultValues?.contratistaId ?? "",
       estado: defaultValues?.estado ?? 1,
@@ -158,6 +160,34 @@ export function ProyectoForm({
                     {...field}
                   />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="codigo"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Código</FormLabel>
+                <FormControl>
+                  {/* `value ?? ""` porque el campo es nullable y un Input con value=null
+                      arranca no controlado: React avisa al primer tipeo. */}
+                  <Input
+                    placeholder="Ej: C-5064"
+                    maxLength={20}
+                    className="uppercase"
+                    disabled={isPending}
+                    {...field}
+                    value={field.value ?? ""}
+                  />
+                </FormControl>
+                <FormDescription>
+                  Opcional. Es lo que se muestra en el selector de proyecto cuando la
+                  pantalla es angosta, donde el nombre no entra. Se guarda en mayúsculas y
+                  no lo puede repetir otro proyecto activo.
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}

@@ -11,6 +11,10 @@ export const proyectoClonOptionsSchema = z.object({
 
 export const proyectoSchema = z.object({
   nombre: z.string().min(1, "El nombre es requerido").max(200),
+  // Código corto que se muestra donde el nombre no entra (el chip del navbar en celular).
+  // Opcional — vacío significa "sin código" y el backend lo guarda como null. El tope de
+  // 20 es el de la columna; la unicidad la valida el backend, acá no se puede saber.
+  codigo: z.string().max(20, "Máximo 20 caracteres").optional().nullable(),
   clienteId: z.string().min(1, "El cliente es requerido"),
   contratistaId: z.string().min(1, "El contratista es requerido"),
   estado: z.number().int().min(1).max(7),
