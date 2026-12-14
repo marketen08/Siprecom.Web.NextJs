@@ -18,6 +18,7 @@ import { useGetFirmasConfigEfectivaPorEt } from "@/features/elementos-tareas/api
 import { useGetPlanilla } from "@/features/planillas/api/use-get-planilla"
 import type { Planilla } from "@/features/planillas/types"
 import { useGetRegistroArchivos } from "@/features/registros/api/use-registro-archivos"
+import { useGetRegistroDetalle } from "@/features/registros/api/use-get-registro-detalle"
 import { RegistroAdjuntos } from "@/features/registros/components/registro-adjuntos"
 import { useCanWrite } from "@/lib/use-roles"
 import { Button } from "@/components/ui/button"
@@ -121,6 +122,26 @@ function CargarPdfContent() {
   const { data: archivosRaw, isLoading: cargandoArchivos } = useGetRegistroArchivos(registroActualId)
   const cantidadAdjuntos = (archivosRaw?.data ?? [])
     .filter((a) => a.posicion > 0 && a.posicion < 999).length
+
+  // Cuántos campos se alcanzaron a cargar en el formulario digital. Al subir el escaneo
+  // el documento válido pasa a ser el papel y esos valores dejan de verse, así que hay
+  // que decirlo ANTES de subir: después no hay vuelta atrás desde esta pantalla.
+  //
+  // Se cuenta acá y no se pide un dato nuevo al backend porque el detalle ya trae los
+  // valores, y normalmente viene cacheado: quien llega a esta pantalla con una tarea en
+  // proceso suele venir del formulario, que lo pidió recién.
+  const { data: detalleRaw } = useGetRegistroDetalle(registroActualId)
+  const camposCargadosEnDigital = (detalleRaw?.data?.valores ?? []).filter(
+    // Mismo criterio que RegistroValorHelper.TieneValor en el backend: la fila existe
+    // apenas se guarda un borrador, también para los campos que quedaron en blanco, así
+    // que contar filas contaría de más. valorBit false es una respuesta, no un vacío.
+    (v) =>
+      (v.valorTexto ?? "").trim() !== "" ||
+      v.valorNumero !== null ||
+      v.valorFecha !== null ||
+      v.valorBit !== null ||
+      (v.valorJson ?? "").trim() !== "",
+  ).length
 
   // Crea el Registro de una tarea PENDIENTE. Devuelve el registroId o lanza con el
   // mensaje del backend.
@@ -391,6 +412,23 @@ function CargarPdfContent() {
           </summary>
           <div className="border-t p-3">{bloqueAdjuntos}</div>
         </details>
+      )}
+
+      {camposCargadosEnDigital > 0 && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Esta tarea tiene{" "}
+            <span className="font-semibold">
+              {camposCargadosEnDigital} campo{camposCargadosEnDigital !== 1 ? "s" : ""}
+            </span>{" "}
+            cargado{camposCargadosEnDigital !== 1 ? "s" : ""} en el formulario digital. Al subir
+            el escaneo, el documento válido pasa a ser la planilla escaneada y esos datos dejan
+            de verse: quedan en el sistema como historial, con un asiento en las observaciones.
+            Si querés terminar en papel, bajá primero la planilla desde la tarea — sale impresa
+            con lo que ya cargaste.
+          </span>
+        </div>
       )}
 
       {faltanAdjuntos && (
