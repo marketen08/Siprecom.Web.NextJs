@@ -95,6 +95,7 @@ export function ElementoPreservacionSheet({ elementoId, open, onClose }: Props) 
   const permiteAdjuntosProyecto = true
   const permitirDescargarProcedimientos = proyecto?.funcionalidadesEfectivas?.DESCARGAR_PROCEDIMIENTOS ?? false
   const permitirAvanceSinRegistro = proyecto?.funcionalidadesEfectivas?.AVANCE_SIN_REGISTRO ?? false
+  const planillaImprimeDatosCargados = proyecto?.funcionalidadesEfectivas?.PLANILLA_IMPRIME_DATOS_CARGADOS ?? false
 
   const canWrite = useCanWrite()
 
@@ -201,6 +202,7 @@ export function ElementoPreservacionSheet({ elementoId, open, onClose }: Props) 
                       permiteAdjuntosProyecto={permiteAdjuntosProyecto}
                       permitirDescargarProcedimientos={permitirDescargarProcedimientos}
                       permitirAvanceSinRegistro={permitirAvanceSinRegistro}
+                      planillaImprimeDatosCargados={planillaImprimeDatosCargados}
                       canWrite={canWrite}
                       prefijoContexto={t.cicloNumero > 0 ? `Ciclo #${t.cicloNumero}` : "Ciclo inicial"}
                     />
