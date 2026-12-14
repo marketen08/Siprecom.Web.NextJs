@@ -26,6 +26,9 @@ export function EditProyectoSheet() {
     mutation.mutate(
       {
         nombre: values.nombre,
+        // Sin trim ni mayúsculas acá: lo normaliza el backend, que es el único que
+        // además valida la unicidad contra el mismo valor normalizado.
+        codigo: values.codigo ?? null,
         clienteId: values.clienteId,
         contratistaId: values.contratistaId,
         observaciones: values.observaciones,
