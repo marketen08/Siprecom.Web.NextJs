@@ -1,0 +1,176 @@
+"use client"
+
+import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { Loader2, LayoutDashboard, Mail, FolderKanban, Users } from "lucide-react"
+import { apiClient } from "@/lib/api-client"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+
+interface Conteo {
+  etiqueta: string
+  cantidad: number
+}
+
+interface ResumenInstalacion {
+  generadoUtc: string
+  instalacion: string
+  proyectosTotal: number
+  proyectosAbiertos: number
+  proyectosPorEstado: Conteo[]
+  usuariosTotal: number
+  usuariosActivos30Dias: number
+  usuariosPorRol: Conteo[]
+  licenciasBase: number
+  picoConcurrenciaMes: number
+}
+
+function fechaHora(iso: string): string {
+  const d = new Date(iso)
+  return isNaN(d.getTime())
+    ? "—"
+    : d.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+}
+
+function Dato({ valor, titulo, nota }: { valor: number; titulo: string; nota: string }) {
+  return (
+    <Card className="p-4">
+      <p className="text-3xl font-bold text-gray-900">{valor}</p>
+      <p className="mt-1 text-sm font-medium text-gray-700">{titulo}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{nota}</p>
+    </Card>
+  )
+}
+
+function Desglose({ titulo, items, icono: Icono }: { titulo: string; items: Conteo[]; icono: typeof Users }) {
+  if (items.length === 0) return null
+  return (
+    <Card className="p-4">
+      <p className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+        <Icono className="h-4 w-4 text-blue-700" /> {titulo}
+      </p>
+      <table className="mt-3 w-full text-sm">
+        <tbody>
+          {items.map((i) => (
+            <tr key={i.etiqueta} className="border-t border-gray-100">
+              <td className="py-1.5 text-gray-700">{i.etiqueta}</td>
+              <td className="py-1.5 text-right font-semibold text-gray-900">{i.cantidad}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
+  )
+}
+
+export default function ResumenInstalacionPage() {
+  const [enviando, setEnviando] = useState(false)
+  const [resultado, setResultado] = useState<string | null>(null)
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["resumen-instalacion"],
+    queryFn: () => apiClient.get<ResumenInstalacion>("/api/resumen-instalacion"),
+  })
+
+  async function enviarAhora() {
+    setErrorEnvio(null)
+    setResultado(null)
+    setEnviando(true)
+    try {
+      const r = await apiClient.post<{ enviados: number }>("/api/resumen-instalacion/enviar-prueba", {})
+      setResultado(
+        r.enviados === 1 ? "Se envió 1 correo." : `Se enviaron ${r.enviados} correos.`,
+      )
+    } catch (e) {
+      setErrorEnvio((e as Error).message)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <div className="max-w-4xl space-y-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
+            <LayoutDashboard className="h-6 w-6 text-blue-700" /> Resumen de la instalación
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Proyectos y usuarios de {data?.instalacion ?? "esta instalación"}. Son los números de
+            esta instalación nada más: cada cliente corre su propio deploy contra su propia base.
+          </p>
+        </div>
+        <Button variant="outline" onClick={enviarAhora} disabled={enviando || isLoading}>
+          {enviando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
+          Enviar por mail ahora
+        </Button>
+      </div>
+
+      {resultado && (
+        <div className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+          {resultado} El envío manual no mueve la cadencia: el resumen semanal sigue saliendo cuando le toca.
+        </div>
+      )}
+      {errorEnvio && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {errorEnvio}
+        </div>
+      )}
+
+      {isLoading && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Contando…
+        </div>
+      )}
+      {error && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          No se pudo cargar el resumen: {(error as Error).message}
+        </div>
+      )}
+
+      {data && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Dato
+              valor={data.proyectosAbiertos}
+              titulo="Proyectos abiertos"
+              nota="en preparación, en curso o en cierre"
+            />
+            <Dato
+              valor={data.proyectosTotal}
+              titulo="Proyectos cargados"
+              nota="incluye completados y cancelados"
+            />
+            <Dato
+              valor={data.usuariosActivos30Dias}
+              titulo="Usuarios activos"
+              nota="con actividad en los últimos 30 días"
+            />
+            <Dato
+              valor={data.usuariosTotal}
+              titulo="Usuarios dados de alta"
+              nota="acumulado — no hay baja de usuarios"
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Desglose titulo="Proyectos por estado" items={data.proyectosPorEstado} icono={FolderKanban} />
+            <Desglose titulo="Usuarios por rol" items={data.usuariosPorRol} icono={Users} />
+          </div>
+
+          <Card className="p-4">
+            <p className="text-sm font-semibold text-gray-900">Concurrencia</p>
+            <p className="mt-2 text-sm text-gray-700">
+              Pico del mes en curso:{" "}
+              <span className="font-semibold">{data.picoConcurrenciaMes}</span> sobre{" "}
+              <span className="font-semibold">{data.licenciasBase}</span> licencias base.
+            </p>
+          </Card>
+
+          <p className="text-xs text-muted-foreground">Datos al {fechaHora(data.generadoUtc)} (UTC).</p>
+        </>
+      )}
+    </div>
+  )
+}

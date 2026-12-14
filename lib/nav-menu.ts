@@ -454,6 +454,14 @@ export const menu: MenuItem[] = [
         href: "/administracion/auditoria",
         allowedRoles: ["Auditor", "Supervisor", "Admin", "AdminGlobal", "SuperAdmin"],
       },
+      // Conteo de proyectos y usuarios de ESTA instalación. AdminGlobal porque es el
+      // que administra el cliente entero; el consolidado de todas las instalaciones,
+      // cuando exista, es del SuperAdmin y va en su propia sección.
+      {
+        label: "Resumen de la instalación",
+        href: "/administracion/resumen-instalacion",
+        minRole: "AdminGlobal",
+      },
       // { label: "Acceso a proyectos", href: "/configuracion/acceso-proyectos" },
     ],
   },
@@ -462,6 +470,7 @@ export const menu: MenuItem[] = [
     label: "Super Admin",
     minRole: "SuperAdmin",
     children: [
+      { label: "Instalación", href: "/licenciamiento/instalacion" },
       { label: "Reporte de concurrencia", href: "/licenciamiento/concurrencia" },
       { label: "Licencias", href: "/licenciamiento/licencias" },
       { label: "Funciones de IA", href: "/licenciamiento/ia" },
