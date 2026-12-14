@@ -23,6 +23,9 @@ interface ResumenInstalacion {
   usuariosPorRol: Conteo[]
   licenciasBase: number
   picoConcurrenciaMes: number
+  mailSuperAdminActivo: boolean
+  mailAdminGlobalActivo: boolean
+  destinatariosDelSemanal: number
 }
 
 function fechaHora(iso: string): string {
@@ -78,10 +81,8 @@ export default function ResumenInstalacionPage() {
     setResultado(null)
     setEnviando(true)
     try {
-      const r = await apiClient.post<{ enviados: number }>("/api/resumen-instalacion/enviar-prueba", {})
-      setResultado(
-        r.enviados === 1 ? "Se envió 1 correo." : `Se enviaron ${r.enviados} correos.`,
-      )
+      const r = await apiClient.post<{ enviadoA: string }>("/api/resumen-instalacion/enviar-prueba", {})
+      setResultado(`Enviado a ${r.enviadoA}.`)
     } catch (e) {
       setErrorEnvio((e as Error).message)
     } finally {
@@ -103,13 +104,14 @@ export default function ResumenInstalacionPage() {
         </div>
         <Button variant="outline" onClick={enviarAhora} disabled={enviando || isLoading}>
           {enviando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
-          Enviar por mail ahora
+          Enviarme uno de prueba
         </Button>
       </div>
 
       {resultado && (
         <div className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
-          {resultado} El envío manual no mueve la cadencia: el resumen semanal sigue saliendo cuando le toca.
+          {resultado} Va sólo a tu dirección y no mueve la cadencia: el resumen semanal sigue
+          saliendo cuando le toca.
         </div>
       )}
       {errorEnvio && (
@@ -159,14 +161,55 @@ export default function ResumenInstalacionPage() {
             <Desglose titulo="Usuarios por rol" items={data.usuariosPorRol} icono={Users} />
           </div>
 
-          <Card className="p-4">
-            <p className="text-sm font-semibold text-gray-900">Concurrencia</p>
-            <p className="mt-2 text-sm text-gray-700">
-              Pico del mes en curso:{" "}
-              <span className="font-semibold">{data.picoConcurrenciaMes}</span> sobre{" "}
-              <span className="font-semibold">{data.licenciasBase}</span> licencias base.
-            </p>
-          </Card>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Card className="p-4">
+              <p className="text-sm font-semibold text-gray-900">Concurrencia</p>
+              <p className="mt-2 text-sm text-gray-700">
+                Pico del mes en curso:{" "}
+                <span className="font-semibold">{data.picoConcurrenciaMes}</span> sobre{" "}
+                <span className="font-semibold">{data.licenciasBase}</span> licencias base.
+              </p>
+            </Card>
+
+            <Card className="p-4">
+              <p className="text-sm font-semibold text-gray-900">Resumen semanal por mail</p>
+              {!data.mailSuperAdminActivo && !data.mailAdminGlobalActivo ? (
+                <p className="mt-2 text-sm text-gray-700">
+                  Apagado. Se prende por rol desde Funcionalidades — SuperAdmin y AdminGlobal
+                  son independientes.
+                </p>
+              ) : (
+                <>
+                  <p className="mt-2 text-sm text-gray-700">
+                    Activo para{" "}
+                    <span className="font-semibold">
+                      {[
+                        data.mailSuperAdminActivo && "SuperAdmin",
+                        data.mailAdminGlobalActivo && "AdminGlobal",
+                      ]
+                        .filter(Boolean)
+                        .join(" y ")}
+                    </span>
+                    .
+                  </p>
+                  <p className="mt-1 text-sm text-gray-700">
+                    {data.destinatariosDelSemanal === 0 ? (
+                      // Flag prendido y nadie detrás: se ve igual de bien que funcionando,
+                      // y es la forma en que esto falla en silencio.
+                      <span className="text-amber-700">
+                        Pero no hay nadie con ese rol y email cargado, así que no sale ningún
+                        correo.
+                      </span>
+                    ) : data.destinatariosDelSemanal === 1 ? (
+                      "Le llega a 1 persona."
+                    ) : (
+                      `Le llega a ${data.destinatariosDelSemanal} personas.`
+                    )}
+                  </p>
+                </>
+              )}
+            </Card>
+          </div>
 
           <p className="text-xs text-muted-foreground">Datos al {fechaHora(data.generadoUtc)} (UTC).</p>
         </>
