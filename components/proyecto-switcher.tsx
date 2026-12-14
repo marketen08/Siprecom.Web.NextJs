@@ -6,7 +6,7 @@ import { useIsFetching } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 
-import { useGetMisProyectos } from "@/features/auth/api/use-get-mis-proyectos"
+import { useGetMisProyectos, type ProyectoOpcion } from "@/features/auth/api/use-get-mis-proyectos"
 import { useCambiarProyectoActivo } from "@/features/auth/api/use-cambiar-proyecto-activo"
 import { useMeetsRole } from "@/lib/use-roles"
 import { cn } from "@/lib/utils"
@@ -17,6 +17,33 @@ import { cn } from "@/lib/utils"
  * propio en una lista de 149 (el caso Pluspetrol) a mano es inviable.
  */
 const MINIMO_PARA_BUSCADOR = 6
+
+/**
+ * El texto del chip. Son dos spans y no uno porque en celular y en escritorio no se
+ * muestra lo mismo, y eso no se resuelve con CSS sobre un solo nodo:
+ *
+ *   - Angosto (hasta `sm`): el CÓDIGO del proyecto. El nombre no entra, y antes el span
+ *     estaba directamente en `hidden sm:block`: en un teléfono el chip quedaba como un
+ *     ícono sin texto, así que no había manera de saber en qué proyecto estabas. Si el
+ *     proyecto no tiene código cae al nombre recortado — para los que se llaman "C-5064"
+ *     o "PAD E1" alcanza igual, y es mejor que nada.
+ *   - De `sm` en adelante: el NOMBRE completo, como estaba, ensanchándose con el viewport.
+ *
+ * El nombre entero siempre está en el `title` del botón, así que el recorte nunca deja al
+ * usuario sin forma de leerlo.
+ */
+function EtiquetaProyecto({ proyecto }: { proyecto?: ProyectoOpcion }) {
+  return (
+    <>
+      <span className="sm:hidden max-w-24 truncate">
+        {proyecto?.codigo || proyecto?.nombre || "Elegí"}
+      </span>
+      <span className="hidden sm:block max-w-48 lg:max-w-72 truncate">
+        {proyecto?.nombre ?? "Elegí un proyecto"}
+      </span>
+    </>
+  )
+}
 
 export function ProyectoSwitcher() {
   const router = useRouter()
@@ -53,10 +80,15 @@ export function ProyectoSwitcher() {
     [proyectos],
   )
 
+  // Busca por nombre y por código: quien le puso código al proyecto lo llama por el
+  // código, así que tipear "5064" tiene que encontrar al que se llama "Pad Este".
   const filtrados = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return ordenados
-    return ordenados.filter((p) => p.nombre.toLowerCase().includes(q))
+    return ordenados.filter(
+      (p) =>
+        p.nombre.toLowerCase().includes(q) || (p.codigo?.toLowerCase().includes(q) ?? false),
+    )
   }, [ordenados, search])
 
   // Mantener a la vista la opción resaltada al navegar con flechas.
@@ -142,9 +174,7 @@ export function ProyectoSwitcher() {
         title={proyectos[0].nombre}
       >
         <FolderOpen className="h-4 w-4 text-blue-900 shrink-0" />
-        <span className="max-w-32 sm:max-w-48 lg:max-w-72 truncate hidden sm:block">
-          {proyectos[0].nombre}
-        </span>
+        <EtiquetaProyecto proyecto={proyectos[0]} />
       </div>
     )
   }
@@ -178,11 +208,7 @@ export function ProyectoSwitcher() {
               className={cn("h-4 w-4 shrink-0", proyectoActivo ? "text-blue-900" : "text-amber-600")}
             />
           )}
-          {/* Se ensancha con el viewport: en un monitor hay lugar para el nombre
-              entero, y era una lástima recortarlo a 11rem por el ancho del celular. */}
-          <span className="max-w-32 sm:max-w-48 lg:max-w-72 truncate hidden sm:block">
-            {proyectoActivo?.nombre ?? "Elegí un proyecto"}
-          </span>
+          <EtiquetaProyecto proyecto={proyectoActivo} />
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </button>
       </PopoverPrimitive.Trigger>
@@ -252,12 +278,26 @@ export function ProyectoSwitcher() {
                   className={cn(
                     // Acá sí wrappea: el panel es ancho y el nombre entero es lo que
                     // permite distinguir dos proyectos del mismo cliente.
-                    "flex w-full min-w-0 items-start justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm whitespace-normal wrap-break-word cursor-pointer disabled:cursor-default",
+                    "flex w-full min-w-0 items-start justify-between gap-2 rounded-sm px-2 text-left text-sm whitespace-normal wrap-break-word cursor-pointer disabled:cursor-default",
+                    // Más alto en celular: con py-1.5 el área de toque queda en ~30px,
+                    // bastante por debajo de los 44px que necesita un dedo. En escritorio
+                    // se apunta con el mouse y conviene que entren más proyectos a la vista.
+                    "py-2.5 sm:py-1.5",
                     i === highlighted && "bg-accent text-accent-foreground",
                     proyecto.esActivo && "font-medium",
                   )}
                 >
-                  <span className="min-w-0">{proyecto.nombre}</span>
+                  <span className="min-w-0">
+                    {/* El código adelante y en monoespaciada: es lo que se ve en el chip
+                        cuando la pantalla es angosta, así que mostrarlo acá es lo que
+                        permite relacionar una cosa con la otra. */}
+                    {proyecto.codigo && (
+                      <span className="font-mono text-xs text-muted-foreground mr-1.5">
+                        {proyecto.codigo}
+                      </span>
+                    )}
+                    {proyecto.nombre}
+                  </span>
                   {proyecto.esActivo && <Check className="h-4 w-4 shrink-0 text-blue-900 mt-0.5" />}
                 </button>
               ))
