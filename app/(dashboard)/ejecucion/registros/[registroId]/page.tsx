@@ -208,9 +208,16 @@ export default function RegistroFormPage({ params }: PageProps) {
    * Qué vistas existen para este registro. Antes era una sola condición que negaba
    * `esFisico`, y son dos preguntas distintas: el registro físico TAMBIÉN tiene PDF
    * —el escaneo, con la hoja de certificado atrás o las firmas superpuestas— y lo que
-   * no tiene es formulario, porque sus valores nunca entraron a la base. El backend ya
-   * servía ese PDF en `/pdf/preview` (GenerarPdfRegistroUnificadoAsync detecta
-   * EsFisico y devuelve el compuesto); acá estaba gateado y nada más.
+   * no tiene es formulario. El backend ya servía ese PDF en `/pdf/preview`
+   * (GenerarPdfRegistroUnificadoAsync detecta EsFisico y devuelve el compuesto); acá
+   * estaba gateado y nada más.
+   *
+   * Ojo con el motivo: ya NO es que un registro físico no tenga valores en la base. Una
+   * tarea puede arrancarse en digital, bajarse impresa con lo cargado y cerrarse con el
+   * escaneo — ahí las filas están. Lo que pasa es que dejan de ser el documento: desde el
+   * momento en que hay escaneo, la evidencia es el papel, y los valores quedan como
+   * historial (la carga asienta cuántos eran en las observaciones del registro). Por eso
+   * esconder el formulario sigue siendo lo correcto, pero no porque esté vacío.
    *
    * En BORRADOR no hay PDF que valga la pena mostrar: la planilla sale vacía. Y en
    * físico el estado nunca es BORRADOR, porque `EsFisico` se pone en true recién al
