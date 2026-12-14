@@ -104,6 +104,7 @@ function TareasListadoPageContent() {
   const permiteAdjuntosProyecto = true
   const permitirDescargarProcedimientos = proyecto?.funcionalidadesEfectivas?.DESCARGAR_PROCEDIMIENTOS ?? false
   const permitirAvanceSinRegistro = proyecto?.funcionalidadesEfectivas?.AVANCE_SIN_REGISTRO ?? false
+  const planillaImprimeDatosCargados = proyecto?.funcionalidadesEfectivas?.PLANILLA_IMPRIME_DATOS_CARGADOS ?? false
 
   // Tab de scope (Mías / Todas). Default: Mías (tareas asignadas al user).
   // `?scope=mine|all` en URL habilita deep-link.
@@ -511,6 +512,7 @@ function TareasListadoPageContent() {
                     permiteAdjuntosProyecto={permiteAdjuntosProyecto}
                     permitirDescargarProcedimientos={permitirDescargarProcedimientos}
                     permitirAvanceSinRegistro={permitirAvanceSinRegistro}
+                    planillaImprimeDatosCargados={planillaImprimeDatosCargados}
                     canWrite={canWrite}
                   />
                 </div>
@@ -626,6 +628,7 @@ function TareasListadoPageContent() {
                           permiteAdjuntosProyecto={permiteAdjuntosProyecto}
                           permitirDescargarProcedimientos={permitirDescargarProcedimientos}
                           permitirAvanceSinRegistro={permitirAvanceSinRegistro}
+                          planillaImprimeDatosCargados={planillaImprimeDatosCargados}
                           canWrite={canWrite}
                         />
                       </TableCell>
