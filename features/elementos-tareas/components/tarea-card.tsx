@@ -55,6 +55,12 @@ interface TareaCardProps {
   permitirDescargarProcedimientos: boolean
   /** Habilita la acción "Marcar completada sin registro". Viene del proyecto. */
   permitirAvanceSinRegistro: boolean
+  /**
+   * El PDF de la planilla sale con lo que ya se cargó en el formulario digital. Sólo
+   * cambia la etiqueta del ítem: la decisión real la toma el backend, que es el único
+   * que sabe si el borrador tiene algo cargado. Viene del proyecto.
+   */
+  planillaImprimeDatosCargados: boolean
   canWrite: boolean
   /** Prefijo opcional para mostrar arriba del código (ej. "Ciclo #3"). */
   prefijoContexto?: string
@@ -73,6 +79,7 @@ export function TareaCard({
   permiteAdjuntosProyecto,
   permitirDescargarProcedimientos,
   permitirAvanceSinRegistro,
+  planillaImprimeDatosCargados,
   canWrite,
   prefijoContexto,
 }: TareaCardProps) {
@@ -155,6 +162,7 @@ export function TareaCard({
     descargandoProcedimientoPending: downloadProcedimiento.isPending,
     permitirDescargarProcedimientos,
     permitirAvanceSinRegistro,
+    planillaImprimeDatosCargados,
     canWrite,
   })
 
@@ -546,6 +554,7 @@ export function buildTareaMenuItems({
   descargandoProcedimientoPending,
   permitirDescargarProcedimientos,
   permitirAvanceSinRegistro,
+  planillaImprimeDatosCargados,
   canWrite,
 }: {
   tarea: ElementoTarea
@@ -576,6 +585,7 @@ export function buildTareaMenuItems({
   descargandoProcedimientoPending: boolean
   permitirDescargarProcedimientos: boolean
   permitirAvanceSinRegistro: boolean
+  planillaImprimeDatosCargados: boolean
   canWrite: boolean
 }): MenuItem[] {
   const items: MenuItem[] = []
@@ -625,9 +635,17 @@ export function buildTareaMenuItems({
     // Descarga de verdad, sin `/preview`: esa es la ruta que manda
     // Content-Disposition attachment. La de preview abría el PDF inline en otra
     // pestaña, que es un paso de más cuando lo que sigue es imprimirlo.
+    //
+    // La etiqueta avisa cuándo el papel va a salir con lo cargado en digital, así el
+    // operario sabe qué va a tener en la mano antes de mandarlo a la impresora. Se
+    // anuncia sólo con la tarea EN PROCESO (2), que es donde hay un borrador del que
+    // sacar valores: en PENDIENTE el papel sale en blanco aunque el flag esté prendido.
+    // Si el borrador existe pero está vacío, el PDF igual sale vacío — eso no se puede
+    // saber sin pedirlo, y prometer de menos es mejor que prometer de más.
+    const planillaConDatos = planillaImprimeDatosCargados && tarea.estado === 2
     fisicos.push({
       kind: "item",
-      label: "Descargar planilla PDF",
+      label: planillaConDatos ? "Descargar planilla con lo cargado" : "Descargar planilla PDF",
       icon: FileDown,
       onSelect: () => triggerDownload(`/api/planillas/${tarea.planillaId}/pdf/blanco/${tarea.id}`),
     })

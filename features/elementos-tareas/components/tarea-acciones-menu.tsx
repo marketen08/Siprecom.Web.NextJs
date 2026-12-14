@@ -46,6 +46,8 @@ interface TareaAccionesMenuProps {
   permiteAdjuntosProyecto: boolean
   permitirDescargarProcedimientos: boolean
   permitirAvanceSinRegistro: boolean
+  /** El PDF de la planilla sale con lo cargado en digital. Sólo cambia la etiqueta. */
+  planillaImprimeDatosCargados: boolean
   canWrite: boolean
   /** Cuando true, el trigger es un botón "sm" outline (para tablas). */
   compact?: boolean
@@ -68,6 +70,7 @@ export function TareaAccionesMenu({
   permiteAdjuntosProyecto,
   permitirDescargarProcedimientos,
   permitirAvanceSinRegistro,
+  planillaImprimeDatosCargados,
   canWrite,
   compact,
   open,
@@ -168,6 +171,7 @@ export function TareaAccionesMenu({
         descargandoProcedimientoPending: downloadProcedimiento.isPending,
         permitirDescargarProcedimientos,
         permitirAvanceSinRegistro,
+        planillaImprimeDatosCargados,
         canWrite,
       })
     : []
