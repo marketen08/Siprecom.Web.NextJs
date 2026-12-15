@@ -458,7 +458,7 @@ export const menu: MenuItem[] = [
       // que administra el cliente entero; el consolidado de todas las instalaciones,
       // cuando exista, es del SuperAdmin y va en su propia sección.
       {
-        label: "Resumen de la instalación",
+        label: "Resumen de la plataforma",
         href: "/administracion/resumen-instalacion",
         minRole: "AdminGlobal",
       },

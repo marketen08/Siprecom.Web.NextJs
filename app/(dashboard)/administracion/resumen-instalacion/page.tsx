@@ -97,11 +97,11 @@ export default function ResumenInstalacionPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
-            <LayoutDashboard className="h-6 w-6 text-blue-700" /> Resumen de la instalación
+            <LayoutDashboard className="h-6 w-6 text-blue-700" /> Resumen de la plataforma
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Proyectos y usuarios de {data?.instalacion ?? "esta instalación"}. Son los números de
-            esta instalación nada más: cada cliente corre su propio deploy contra su propia base.
+            Proyectos y usuarios de {data?.instalacion ?? "esta instalación"}. Resumen de uso
+            sobre la plataforma.
           </p>
         </div>
         <Button variant="outline" onClick={enviarAhora} disabled={enviando || isLoading}>
