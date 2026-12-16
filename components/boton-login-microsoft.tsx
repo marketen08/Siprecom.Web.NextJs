@@ -31,17 +31,21 @@ export function BotonLoginMicrosoft({
   redirigiendo,
   onRedirigiendoChange,
   onError,
+  antesDeRedirigir,
 }: {
   className?: string
   disabled?: boolean
   redirigiendo: boolean
   onRedirigiendoChange: (v: boolean) => void
   onError: (mensaje: string) => void
+  /** Se llama justo antes de ir a Microsoft (lo usa /app-login para marcar el modo app). */
+  antesDeRedirigir?: () => void
 }) {
   const { instance } = useMsal()
 
   const handleClick = async () => {
     onRedirigiendoChange(true)
+    antesDeRedirigir?.()
     try {
       // Redirect flow: la página se va a Microsoft. El callback lo procesa
       // /auth-callback.

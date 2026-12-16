@@ -5,7 +5,7 @@ import {
   Save, Check, X, Search, FolderOpen,
   Loader2, CheckCircle2, Shield, User, Briefcase, Eye, EyeOff, KeyRound, Star,
   UserX, UserCheck, AlertTriangle, Mail, ArrowLeft, ArrowRight, Link as LinkIcon, Copy, Building2,
-  Users, Plus,
+  Users, Plus, Globe,
 } from "lucide-react"
 import { useEffect } from "react"
 import Link from "next/link"
@@ -650,9 +650,9 @@ function TabDatos({ usuario }: { usuario: any }) {
   )
 }
 
-// ─── Método de ingreso (mail+contraseña / Microsoft / YPF) ───────────────────
+// ─── Método de ingreso (mail+contraseña / Microsoft / YPF / Google) ───────────────────
 
-// Los tres métodos que soporta el backend (LoginMethod). El login federado exige
+// Los cuatro métodos que soporta el backend (LoginMethod). El login federado exige
 // que el método del usuario coincida con la vía por la que entra: si no, devuelve
 // 403 WRONG_LOGIN_METHOD. Por eso esto es un cambio explícito del admin.
 const METODOS = [
@@ -677,6 +677,13 @@ const METODOS = [
     badge: "bg-emerald-50 text-emerald-700",
     consecuencia: "El usuario pasará a ingresar con su usuario de YPF. Además del cambio acá, necesita tener asignado el grupo de acceso a SIPRECOM en YPF.",
   },
+  {
+    v: 3,
+    label: "Google (SSO)",
+    icon: Globe,
+    badge: "bg-amber-50 text-amber-700",
+    consecuencia: "El usuario pasará a ingresar con su cuenta de Google. Tiene que ser una cuenta con este mismo mail, verificado por Google.",
+  },
 ] as const
 
 function MetodoIngresoSection({ usuario }: { usuario: any }) {
@@ -692,7 +699,13 @@ function MetodoIngresoSection({ usuario }: { usuario: any }) {
   // muestra siempre, aunque esté deshabilitado: si no, la card mentiría sobre
   // cómo entra hoy el usuario.
   const habilitado = (v: number) =>
-    v === 0 ? metodos?.password !== false : v === 1 ? Boolean(metodos?.microsoft) : Boolean(metodos?.ypf)
+    v === 0
+      ? metodos?.password !== false
+      : v === 1
+        ? Boolean(metodos?.microsoft)
+        : v === 2
+          ? Boolean(metodos?.ypf)
+          : Boolean(metodos?.google)
   const alternativas = METODOS.filter((m) => m.v !== actual && habilitado(m.v))
 
   async function handleConfirm() {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import {
   COOKIE_FLUJO,
+  COOKIE_FLUJO_APP,
   COOKIE_NONCE,
   COOKIE_STATE,
   COOKIE_VERIFIER,
@@ -32,10 +33,13 @@ export async function GET(request: NextRequest) {
   // vería como texto crudo en pantalla. Volvemos al login con el code y que ahí se
   // muestre el mensaje. No debería pasar (el botón no se dibuja si falta config),
   // pero alguien puede llegar por un link viejo o escribiendo la URL.
+  // En modo app el usuario está en /app-login: los errores tempranos vuelven ahí.
+  const pantalla = request.nextUrl.searchParams.get("app") === "1" ? "/app-login" : "/login"
+
   if (!ypfHabilitada()) {
     return NextResponse.redirect(
       new URL(
-        "/login?error=FEDERATION_NOT_CONFIGURED",
+        `${pantalla}?error=FEDERATION_NOT_CONFIGURED`,
         origenPublico(request.nextUrl.origin)
       )
     )
@@ -47,7 +51,7 @@ export async function GET(request: NextRequest) {
   } catch (e) {
     console.error("[ypf-login] no se pudo leer el well-known:", e)
     return NextResponse.redirect(
-      new URL("/login?error=IDP_UNREACHABLE", origenPublico(request.nextUrl.origin))
+      new URL(`${pantalla}?error=IDP_UNREACHABLE`, origenPublico(request.nextUrl.origin))
     )
   }
 
@@ -69,5 +73,9 @@ export async function GET(request: NextRequest) {
   response.cookies.set(COOKIE_STATE, state, COOKIE_FLUJO)
   response.cookies.set(COOKIE_NONCE, nonce, COOKIE_FLUJO)
   response.cookies.set(COOKIE_VERIFIER, verifier, COOKIE_FLUJO)
+  // Modo app: lo lee el callback para volver a la app en vez de abrir la web.
+  if (request.nextUrl.searchParams.get("app") === "1") {
+    response.cookies.set(COOKIE_FLUJO_APP, "1", COOKIE_FLUJO)
+  }
   return response
 }

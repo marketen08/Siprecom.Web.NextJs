@@ -31,6 +31,9 @@ const PUBLICAS = [
   "/recuperar-contrasena",
   "/establecer-contrasena",
   "/auth-callback",
+  // Ingreso de las apps (celular y Windows). Con sesión web abierta igual tiene
+  // que mostrarse: la sesión de la app es otra.
+  "/app-login",
 ]
 
 const CACHE_PRIVADA = "private, no-store, max-age=0, must-revalidate"

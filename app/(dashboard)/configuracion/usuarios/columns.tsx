@@ -16,6 +16,7 @@ export const LOGIN_METHOD: Record<number, { corto: string; largo: string; clase:
   0: { corto: "Mail",      largo: "Mail + contraseña",  clase: "bg-gray-100 text-gray-700" },
   1: { corto: "Microsoft", largo: "Microsoft (SSO)",    clase: "bg-blue-50 text-blue-700" },
   2: { corto: "YPF",       largo: "YPF (IBM Verify)",   clase: "bg-violet-50 text-violet-700" },
+  3: { corto: "Google",    largo: "Google (SSO)",       clase: "bg-amber-50 text-amber-700" },
 }
 
 /**

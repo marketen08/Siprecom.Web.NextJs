@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { ypfHabilitada } from "@/lib/ypf-oidc"
+import { googleHabilitado } from "@/lib/google-oidc"
 
 export const dynamic = "force-dynamic"
 
@@ -35,6 +36,8 @@ export async function GET() {
     return NextResponse.json({
       ...datos,
       ypf: Boolean(datos.ypf) && ypfHabilitada(),
+      // Mismo criterio para Google: el canje del code también lo hace este proceso.
+      google: Boolean(datos.google) && googleHabilitado(),
     })
   } catch (e) {
     console.error("[auth/metodos] no se pudo contactar a la API:", e)

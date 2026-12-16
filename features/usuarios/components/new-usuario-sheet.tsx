@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Loader2, AlertTriangle, Mail, KeyRound, Building2 } from "lucide-react"
+import { Loader2, AlertTriangle, Mail, KeyRound, Building2, Globe } from "lucide-react"
 
 import { useCreateUsuario } from "../api/use-create-usuario"
 import { useGetProyectosSelect } from "@/features/proyectos/api/use-get-proyectos-select"
@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 
-// LoginMethod: 0 = Mail+contraseña (invitación), 1 = Microsoft, 2 = YPF (IBM Verify).
+// LoginMethod: 0 = Mail+contraseña (invitación), 1 = Microsoft, 2 = YPF (IBM Verify), 3 = Google.
 // El backend exige que coincida con la vía por la que el usuario después intenta
 // entrar: un usuario creado como 0 que llega por el login federado recibe un 403
 // WRONG_LOGIN_METHOD. Por eso el metodo se elige en el alta y no se infiere.
@@ -34,7 +34,7 @@ const schema = z.object({
   email: z.string().email("Email inválido"),
   nombre: z.string().min(1, "Requerido").max(100),
   apellido: z.string().min(1, "Requerido").max(100),
-  loginMethod: z.number().int().min(0).max(2),
+  loginMethod: z.number().int().min(0).max(3),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -62,6 +62,7 @@ function MetodoLoginSelector({
     { v: 0, label: "Mail + contraseña", desc: "Recibe una invitación para definir su contraseña", icon: KeyRound, visible: metodos?.password !== false },
     { v: 1, label: "Microsoft", desc: "Ingresa con su cuenta de Microsoft (SSO)", icon: Mail, visible: Boolean(metodos?.microsoft) },
     { v: 2, label: "YPF (IBM Verify)", desc: "Ingresa con su usuario de YPF. Requiere tener asignado el grupo de acceso.", icon: Building2, visible: Boolean(metodos?.ypf) },
+    { v: 3, label: "Google", desc: "Ingresa con su cuenta de Google con este mismo mail.", icon: Globe, visible: Boolean(metodos?.google) },
   ].filter((o) => o.visible)
 
   // Un sitio puede no tener password (caso YPF-only), y ahi el default 0 del form

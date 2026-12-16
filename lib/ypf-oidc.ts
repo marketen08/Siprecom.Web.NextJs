@@ -150,6 +150,13 @@ export const COOKIE_VERIFIER = "ypf_verifier"
 export const COOKIE_NONCE = "ypf_nonce"
 
 /**
+ * Marca que ESTE flujo lo arrancó una app (/app-login → /api/auth/ypf/login?app=1).
+ * Es parte del flujo, como el state: muere en el callback. Sin ella, el callback
+ * no entra en modo app aunque haya quedado la cookie del pedido de la app.
+ */
+export const COOKIE_FLUJO_APP = "ypf_app"
+
+/**
  * Marca que ESTA sesión entró por el IDP federado.
  *
  * Sin esto, el logout mandaba al end_session del IDP a cualquiera que cerrara

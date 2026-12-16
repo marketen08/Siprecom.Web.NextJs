@@ -73,7 +73,14 @@ function TabDatos() {
     setTimeout(() => setGuardado(false), 3000)
   }
 
-  const metodoIngreso = perfil?.loginMethod === 1 ? "Microsoft (SSO)" : "Email + contraseña"
+  const metodoIngreso =
+    perfil?.loginMethod === 1
+      ? "Microsoft (SSO)"
+      : perfil?.loginMethod === 2
+        ? "YPF"
+        : perfil?.loginMethod === 3
+          ? "Google (SSO)"
+          : "Email + contraseña"
   const rolesTexto = perfil?.roles?.length ? perfil.roles.join(", ") : "—"
 
   return (

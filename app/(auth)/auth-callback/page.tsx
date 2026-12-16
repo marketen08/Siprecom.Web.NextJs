@@ -6,6 +6,7 @@ import { InteractionStatus } from "@azure/msal-browser"
 import { useAuthStore } from "@/store/auth-store"
 import { loginRequest } from "@/lib/msal-config"
 import { useMsalEstado } from "@/components/msal-provider"
+import { MARCA_LOGIN_APP } from "@/lib/login-app"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -49,6 +50,10 @@ function AuthCallbackConMsal() {
   // True cuando el backend rechazó por allowlist (usuario no dado de alta).
   // Cambia el título/encuadre del mensaje, no es un error técnico.
   const [sinAcceso, setSinAcceso] = useState(false)
+  // Modo app: a dónde volver (con el código o con el error). Se muestra además
+  // como botón, porque algunos navegadores no abren la app desde una navegación
+  // que no sale de un toque del usuario.
+  const [vueltaApp, setVueltaApp] = useState<string | null>(null)
   const triggered = useRef(false)
 
   useEffect(() => {
@@ -65,6 +70,11 @@ function AuthCallbackConMsal() {
     instance.setActiveAccount(account)
     setStatus("Validando con el backend...")
 
+    // La marca la deja /app-login antes de ir a Microsoft. Se consume acá para
+    // que un login web posterior en esta misma pestaña no herede el modo app.
+    const esApp = sessionStorage.getItem(MARCA_LOGIN_APP) === "1"
+    sessionStorage.removeItem(MARCA_LOGIN_APP)
+
     instance
       .acquireTokenSilent({ ...loginRequest, account })
       .then(async (result) => {
@@ -73,11 +83,12 @@ function AuthCallbackConMsal() {
         const res = await fetch("/api/auth/microsoft", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idToken: result.idToken }),
+          body: JSON.stringify({ idToken: result.idToken, app: esApp }),
         })
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}))
+          if (typeof err.redirect === "string") setVueltaApp(err.redirect)
           // Allowlist: el usuario no está dado de alta. No es un error técnico —
           // mostramos la pantalla de "solicitar acceso".
           if (res.status === 403 && err.code === "ACCESS_NOT_PROVISIONED") {
@@ -89,6 +100,12 @@ function AuthCallbackConMsal() {
         }
 
         const data = await res.json()
+        if (typeof data.redirect === "string") {
+          setVueltaApp(data.redirect)
+          setStatus("Listo. Volviendo a la app...")
+          window.location.href = data.redirect
+          return
+        }
         setUser(data.user)
         window.location.href = "/dashboard"
       })
@@ -105,9 +122,15 @@ function AuthCallbackConMsal() {
           <CardTitle>{sinAcceso ? "Acceso no habilitado" : "No se pudo iniciar sesión"}</CardTitle>
           <CardDescription className="whitespace-pre-wrap wrap-break-word">{error}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-2">
+          {vueltaApp && (
+            <Button className="w-full" onClick={() => (window.location.href = vueltaApp)}>
+              Volver a la app
+            </Button>
+          )}
           <Button
             className="w-full"
+            variant={vueltaApp ? "outline" : "default"}
             onClick={async () => {
               try {
                 // Cerramos la sesión local de MSAL: sin esto el SSO de Microsoft
@@ -130,6 +153,13 @@ function AuthCallbackConMsal() {
         <CardTitle>Iniciando sesión...</CardTitle>
         <CardDescription>{status}</CardDescription>
       </CardHeader>
+      {vueltaApp && (
+        <CardContent>
+          <Button className="w-full" onClick={() => (window.location.href = vueltaApp)}>
+            Abrir la app
+          </Button>
+        </CardContent>
+      )}
     </Card>
   )
 }

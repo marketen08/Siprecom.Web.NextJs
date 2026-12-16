@@ -12,6 +12,8 @@ import { useMounted } from "@/lib/use-mounted"
 import { useMsalEstado } from "@/components/msal-provider"
 import { useMetodosLogin } from "@/features/auth/api/use-metodos-login"
 import { BotonLoginMicrosoft } from "@/components/boton-login-microsoft"
+import { BotonLoginGoogle } from "@/components/boton-login-google"
+import { ERRORES_FEDERADOS } from "@/lib/errores-federados"
 import type { LoginRequest, LoginApiResponse } from "@/types/auth"
 import { Eye, EyeOff, Loader2 } from "lucide-react"
 
@@ -46,42 +48,6 @@ async function loginRequest(data: LoginRequest): Promise<LoginApiResponse> {
   return res.json()
 }
 
-/**
- * El BFF vuelve al login con ?error=<code> cuando el ingreso federado falla. Los
- * codes los emite la API (/auth/ypf) o el propio callback; traducirlos acá evita
- * mostrar jerga del protocolo al usuario.
- *
- * Cualquier code que no esté en el mapa cae en el mensaje genérico: es preferible
- * a filtrar detalle interno en la pantalla de login.
- */
-const ERRORES_FEDERADOS: Record<string, string> = {
-  ACCESS_NOT_PROVISIONED:
-    "Tu cuenta no está habilitada en la plataforma. Solicitá el acceso a un administrador.",
-  NOT_IN_ALLOWED_GROUP:
-    "Tu usuario no tiene asignado el grupo de acceso a SIPRECOM. Solicitalo a tu administrador de YPF.",
-  // La API arma un texto segun el metodo real del usuario ("ingresa con
-  // Microsoft" / "con mail y contraseña"), pero ese texto no llega hasta aca: el
-  // callback propaga solo el code, a proposito. Por eso el mensaje tiene que ser
-  // correcto para cualquier metodo — el anterior afirmaba "mail y contraseña" y
-  // mentia con un usuario de Microsoft. El detalle exacto no le sirve a quien
-  // esta loguandose (la accion es la misma); queda del lado del admin.
-  WRONG_LOGIN_METHOD:
-    "Tu cuenta no está habilitada para ingresar con YPF. Pedile a un administrador que cambie tu método de ingreso.",
-  MISSING_EMAIL_CLAIM:
-    "El proveedor de identidad no envió tu email. Contactá a un administrador.",
-  INVALID_STATE: "La sesión de login expiró. Volvé a intentar.",
-  INVALID_NONCE: "La sesión de login no es válida. Volvé a intentar.",
-  INVALID_ID_TOKEN: "La sesión de login no es válida. Volvé a intentar.",
-  INVALID_ACCESS_TOKEN: "La sesión de login no es válida. Volvé a intentar.",
-  IDP_ERROR: "No se pudo completar el ingreso con YPF.",
-  IDP_UNREACHABLE:
-    "No se pudo contactar al proveedor de identidad. Reintentá en unos minutos.",
-  API_UNREACHABLE: "No se pudo contactar al servidor. Reintentá en unos minutos.",
-  TOKEN_EXCHANGE_FAILED: "No se pudo completar el ingreso con YPF.",
-  FEDERATION_NOT_CONFIGURED:
-    "El ingreso federado no está configurado en este sitio.",
-}
-
 export default function LoginPage() {
   const setUser = useAuthStore((s) => s.setUser)
   const clearUser = useAuthStore((s) => s.clearUser)
@@ -101,7 +67,7 @@ export default function LoginPage() {
   // encendido en el toggle pero sin MSAL montado. De esto depende si mostramos el
   // separador "o", que no tiene sentido con un solo lado.
   const mostrarMicrosoft = Boolean(metodos?.microsoft && msalDisponible)
-  const hayFederado = mostrarMicrosoft || Boolean(metodos?.ypf)
+  const hayFederado = mostrarMicrosoft || Boolean(metodos?.ypf) || Boolean(metodos?.google)
 
   // Aviso por sesión reemplazada (login en otro dispositivo). Se calcula en
   // render (no setState-in-effect) y solo tras montar (hydration-safe), leyendo
@@ -143,6 +109,7 @@ export default function LoginPage() {
 
   const [redirectingToMicrosoft, setRedirectingToMicrosoft] = useState(false)
   const [redirectingToYpf, setRedirectingToYpf] = useState(false)
+  const [redirectingToGoogle, setRedirectingToGoogle] = useState(false)
 
   /**
    * Navegación real (no fetch): el flujo entero vive server-side y arranca con un
@@ -165,7 +132,8 @@ export default function LoginPage() {
     mutation.mutate(values)
   }
 
-  const isAnyPending = mutation.isPending || redirectingToMicrosoft || redirectingToYpf
+  const isAnyPending =
+    mutation.isPending || redirectingToMicrosoft || redirectingToYpf || redirectingToGoogle
 
   return (
     <Card className="grid w-full max-w-4xl gap-0 overflow-hidden border-0 p-0 shadow-2xl lg:grid-cols-5">
@@ -369,6 +337,15 @@ export default function LoginPage() {
             {redirectingToYpf && <Loader2 className="h-4 w-4 animate-spin" />}
             {redirectingToYpf ? "Redirigiendo a YPF..." : "Continuar con YPF"}
           </Button>
+        )}
+
+        {metodos?.google && (
+          <BotonLoginGoogle
+            className={mostrarMicrosoft || metodos?.ypf ? "mt-3" : metodos?.password && hayFederado ? "" : "mt-6"}
+            disabled={isAnyPending}
+            redirigiendo={redirectingToGoogle}
+            onRedirigiendoChange={setRedirectingToGoogle}
+          />
         )}
 
         <p className="mt-6 text-center text-xs text-muted-foreground lg:hidden">

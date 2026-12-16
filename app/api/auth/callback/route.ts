@@ -2,7 +2,16 @@ import { NextRequest, NextResponse } from "next/server"
 import type { BackendAuthResponse } from "@/types/auth"
 import { headersIpCliente } from "@/lib/server/ip-cliente"
 import {
+  type HandoffApp,
+  headersPlataforma,
+  leerHandoff,
+  redirigirALaApp,
+  urlConCodigo,
+  urlDeVuelta,
+} from "@/lib/server/app-handoff"
+import {
   COOKIE_BORRAR,
+  COOKIE_FLUJO_APP,
   COOKIE_NONCE,
   COOKIE_STATE,
   COOKIE_VERIFIER,
@@ -33,15 +42,37 @@ const COOKIE_SESION = {
   path: "/",
 }
 
+function borrarCookiesDelFlujo(res: NextResponse) {
+  res.cookies.set(COOKIE_STATE, "", COOKIE_BORRAR)
+  res.cookies.set(COOKIE_NONCE, "", COOKIE_BORRAR)
+  res.cookies.set(COOKIE_VERIFIER, "", COOKIE_BORRAR)
+  res.cookies.set(COOKIE_FLUJO_APP, "", COOKIE_BORRAR)
+}
+
+/**
+ * El flujo es de una app solo si lo arrancó /app-login (marca del flujo) y sigue
+ * estando el pedido de la app.
+ */
+function handoffDelFlujo(request: NextRequest): HandoffApp | null {
+  if (request.cookies.get(COOKIE_FLUJO_APP)?.value !== "1") return null
+  return leerHandoff(request)
+}
+
 function volverAlLogin(request: NextRequest, code: string) {
+  // En modo app el error vuelve a la app, que es donde el usuario está mirando.
+  const handoff = handoffDelFlujo(request)
+  if (handoff) {
+    const res = redirigirALaApp(urlDeVuelta(handoff, { error: code }))
+    borrarCookiesDelFlujo(res)
+    return res
+  }
+
   const url = new URL("/login", origenPublico(request.nextUrl.origin))
   url.searchParams.set("error", code)
   const res = NextResponse.redirect(url)
   // Las cookies del flujo son de un solo uso: si algo falló, que no queden dando
   // vueltas para un intento posterior.
-  res.cookies.set(COOKIE_STATE, "", COOKIE_BORRAR)
-  res.cookies.set(COOKIE_NONCE, "", COOKIE_BORRAR)
-  res.cookies.set(COOKIE_VERIFIER, "", COOKIE_BORRAR)
+  borrarCookiesDelFlujo(res)
   return res
 }
 
@@ -127,11 +158,16 @@ export async function GET(request: NextRequest) {
   }
 
   // --- Validación y sesión de SIPRECOM -------------------------------------
+  const handoff = handoffDelFlujo(request)
   let backendRes: Response
   try {
     backendRes = await fetch(`${API_URL}/auth/ypf`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...headersIpCliente(request) },
+      headers: {
+        "Content-Type": "application/json",
+        ...headersIpCliente(request),
+        ...(handoff ? headersPlataforma(handoff) : {}),
+      },
       body: JSON.stringify({
         idToken: tokens.id_token,
         accessToken: tokens.access_token,
@@ -156,6 +192,13 @@ export async function GET(request: NextRequest) {
 
   const data: BackendAuthResponse = await backendRes.json()
 
+  // Modo app: la sesión es de la app. Sin cookies de sesión en este navegador.
+  if (handoff) {
+    const res = redirigirALaApp(await urlConCodigo(request, handoff, data.refreshToken))
+    borrarCookiesDelFlujo(res)
+    return res
+  }
+
   const response = NextResponse.redirect(new URL(DESTINO_OK, origenPublico(request.nextUrl.origin)))
   response.cookies.set("accessToken", data.accessToken, {
     ...COOKIE_SESION,
@@ -171,8 +214,6 @@ export async function GET(request: NextRequest) {
     ...COOKIE_SESION,
     maxAge: 60 * 60 * 24 * 15,
   })
-  response.cookies.set(COOKIE_STATE, "", COOKIE_BORRAR)
-  response.cookies.set(COOKIE_NONCE, "", COOKIE_BORRAR)
-  response.cookies.set(COOKIE_VERIFIER, "", COOKIE_BORRAR)
+  borrarCookiesDelFlujo(response)
   return response
 }
