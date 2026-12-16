@@ -14,6 +14,7 @@ import { useGetProyecto } from "@/features/proyectos/api/use-get-proyecto"
 import { useGetUsuariosGrupos } from "@/features/usuarios-grupos/api/use-usuarios-grupos"
 import { useAsignarCalidadSeguimiento } from "@/features/no-conformidades/api/use-calidad-seguimiento"
 import { useUpdateProyecto } from "@/features/proyectos/api/use-update-proyecto"
+import { CambiarEstadoProyecto } from "./cambiar-estado-proyecto"
 import { useUpdateProyectoFlag } from "@/features/proyectos/api/use-update-proyecto-flag"
 import { useUpdateProyectoNivelMc } from "@/features/proyectos/api/use-update-proyecto-nivel-mc"
 import {
@@ -52,7 +53,7 @@ import { useGetFechaEstimadaFin } from "@/features/proyectos/api/use-fecha-estim
 import { ProyectoForm } from "@/features/proyectos/components/proyecto-form"
 import { TabUsuariosProyecto } from "@/features/proyectos/components/tab-usuarios-proyecto"
 import { SeccionesFuncionalidades } from "@/features/funcionalidades/components/secciones-funcionalidades"
-import { TIPO_FIRMA_CONFIG, TIPO_FIRMA_CONFIG_LABEL, type EstadoProyecto, type FirmaConfigItem, type Proyecto } from "@/features/proyectos/types"
+import { TIPO_FIRMA_CONFIG, TIPO_FIRMA_CONFIG_LABEL, type FirmaConfigItem, type Proyecto } from "@/features/proyectos/types"
 import type { ProyectoFormValues } from "@/features/proyectos/schema"
 import { useGetUsuarios } from "@/features/usuarios/api/use-get-usuarios"
 import { PendientesAutorizacionSection } from "@/features/pendientes-autorizacion/components/pendientes-autorizacion-section"
@@ -186,7 +187,16 @@ function TabGeneral({ proyecto }: { proyecto: Proyecto }) {
   const [saved, setSaved] = useState(false)
 
   async function handleSubmit(values: ProyectoFormValues) {
-    await update.mutateAsync({ ...values, estado: values.estado as EstadoProyecto })
+    // Explícito y no { ...values }: el form arrastra campos que son sólo del alta
+    // (clonado, plantillas de PIE) y `estado`, que el PUT no acepta — la transición
+    // va por <CambiarEstadoProyecto />.
+    await update.mutateAsync({
+      nombre: values.nombre,
+      clienteId: values.clienteId,
+      contratistaId: values.contratistaId,
+      observaciones: values.observaciones,
+      apsTagProperties: values.apsTagProperties,
+    })
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
   }
@@ -198,11 +208,13 @@ function TabGeneral({ proyecto }: { proyecto: Proyecto }) {
           <CheckCircle2 className="h-4 w-4" /> Cambios guardados correctamente
         </div>
       )}
+      <CambiarEstadoProyecto proyecto={proyecto} />
       <ProyectoForm
         defaultValues={proyecto}
         onSubmit={handleSubmit}
         isPending={update.isPending}
         onCancel={() => {}}
+        mostrarEstado={false}
       />
       <FechaEstimadaFinSection proyectoId={proyecto.id} />
     </div>

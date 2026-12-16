@@ -22,6 +22,7 @@ export function NewProyectoSheet() {
     mutation.mutate(
       {
         nombre: values.nombre,
+        codigo: values.codigo ?? null,
         clienteId: values.clienteId,
         contratistaId: values.contratistaId,
         estado: values.estado as 1 | 2 | 3 | 4 | 5 | 6 | 7,

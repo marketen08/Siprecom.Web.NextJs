@@ -454,6 +454,7 @@ function TabTareasEjecucion({
   const permiteAdjuntosProyecto = true
   const permitirDescargarProcedimientos = proyecto?.funcionalidadesEfectivas?.DESCARGAR_PROCEDIMIENTOS ?? false
   const permitirAvanceSinRegistro = proyecto?.funcionalidadesEfectivas?.AVANCE_SIN_REGISTRO ?? false
+  const planillaImprimeDatosCargados = proyecto?.funcionalidadesEfectivas?.PLANILLA_IMPRIME_DATOS_CARGADOS ?? false
 
   const canWrite = useCanWrite()
   const {
@@ -486,6 +487,7 @@ function TabTareasEjecucion({
               permiteAdjuntosProyecto={permiteAdjuntosProyecto}
               permitirDescargarProcedimientos={permitirDescargarProcedimientos}
               permitirAvanceSinRegistro={permitirAvanceSinRegistro}
+              planillaImprimeDatosCargados={planillaImprimeDatosCargados}
               canWrite={canWrite}
             />
           ))}

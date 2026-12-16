@@ -4,6 +4,12 @@ import { apiClient } from "@/lib/api-client"
 export interface ProyectoOpcion {
   id: string
   nombre: string
+  /**
+   * Código corto del proyecto ("C-5064"). Es lo que muestra el chip del switcher cuando
+   * la pantalla es angosta: el nombre no entra en el ancho de un celular. Null = sin
+   * código, y ahí se cae al nombre recortado.
+   */
+  codigo: string | null
   estado: number
   esActivo: boolean
   permitirRegistroFisico: boolean
