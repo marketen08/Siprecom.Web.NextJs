@@ -168,7 +168,9 @@ export function ParadaConfigForm({ proyectoId, config, onGuardado }: Props) {
           onChange={(e) => setFinReal(e.target.value)}
         />
         <p className="text-xs text-muted-foreground">
-          Se completa al cerrar la parada. Mientras esté vacío, la parada figura en curso.
+          Se completa al cerrar la parada. Mientras esté vacío, la parada figura en curso y
+          el tablero se mide contra el reloj. Al cargarlo, los KPI y el gráfico pasan a
+          medirse hasta esta fecha: es lo que hace legible una parada que ya terminó.
         </p>
       </div>
 

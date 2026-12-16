@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { AlertTriangle, Loader2, Settings2 } from "lucide-react"
+import { AlertTriangle, Clock, Loader2, Settings2 } from "lucide-react"
 
 import { useGetPerfil } from "@/features/auth/api/use-get-perfil"
 import { useMeetsRole } from "@/lib/use-roles"
@@ -9,6 +9,7 @@ import { useGetParadaConfig, useGetParadaDashboard } from "@/features/paro-plant
 import { ParadaChart } from "@/features/paro-planta/components/parada-chart"
 import { ParadaConfigForm } from "@/features/paro-planta/components/parada-config-form"
 import { ParadaKpis } from "@/features/paro-planta/components/parada-kpis"
+import type { ParadaKpi } from "@/features/paro-planta/types"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -115,14 +116,22 @@ export default function ParoPlantaPage() {
                 {dash.serie.pasoHoras > 1
                   ? ` cada ${dash.serie.pasoHoras} horas`
                   : " por hora"}
-                . La línea real se corta en el momento actual: a la derecha todavía no hay dato.
+                .{" "}
+                {dash.kpi.relojCongelado
+                  ? "La línea real se corta donde terminó la parada."
+                  : "La línea real se corta en el momento actual: a la derecha todavía no hay dato."}
               </p>
             </div>
+
+            {/* Un eje que termina en una fecha vieja sin decir por qué se lee como un
+                gráfico roto —que es exactamente lo que parecía antes de este aviso. */}
+            {dash.kpi.relojCongelado && <AvisoCorte kpi={dash.kpi} />}
 
             <ParadaChart
               serie={dash.serie}
               ahora={dash.kpi.ahora}
               finPlan={dash.kpi.finPlan}
+              motivoCorte={dash.kpi.motivoCorte}
             />
           </Card>
         </>
@@ -148,6 +157,44 @@ export default function ParoPlantaPage() {
           )}
         </SheetContent>
       </Sheet>
+    </div>
+  )
+}
+
+/**
+ * Explica por qué el gráfico no llega hasta hoy.
+ *
+ * Es el aviso que faltaba en el caso que lo motivó: PARO DE PLANTA 2026 terminó el
+ * 26/02 y, mirado en diciembre, el eje iba del inicio a HOY. Las 72 h que importan
+ * quedaban comprimidas contra el borde izquierdo y el resto era una recta plana de
+ * diez meses, así que parecía que no había datos cuando estaban todos.
+ *
+ * Va junto al gráfico y no arriba de todo a propósito: lo que explica es la forma
+ * del eje, y leído lejos del eje no se entiende qué está corrigiendo.
+ */
+function AvisoCorte({ kpi }: { kpi: ParadaKpi }) {
+  const fecha = new Date(kpi.ahora).toLocaleString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+
+  // Cada motivo dice de dónde salió la fecha. Que no sea un texto único importa:
+  // "se cerró el 27/02" es un dato declarado y "el último registro es del 26/02" es
+  // uno inferido, y quien mira el tablero necesita saber cuál de los dos está viendo.
+  const texto =
+    kpi.motivoCorte === "FinReal"
+      ? `La parada se cerró el ${fecha}. Los números son los de ese momento, no los de hoy.`
+      : kpi.motivoCorte === "UltimaCarga"
+        ? `El proyecto ya terminó y la parada no tiene cierre cargado, así que se mide hasta el último registro: ${fecha}.`
+        : `El proyecto ya terminó y no tiene ninguna tarea cerrada, así que el eje llega hasta el fin planificado: ${fecha}.`
+
+  return (
+    <div className="mb-3 flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2">
+      <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+      <p className="text-xs text-muted-foreground">{texto}</p>
     </div>
   )
 }

@@ -9,7 +9,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart"
-import type { ParadaSerie } from "../types"
+import type { MotivoCorte, ParadaSerie } from "../types"
 
 /**
  * Paleta validada con el validador de la skill de dataviz, en claro y en oscuro:
@@ -44,15 +44,28 @@ function formatearHora(iso: string, pasoHoras: number): string {
   })
 }
 
+/**
+ * Cómo se rotula la línea vertical del corte. Decir "Ahora" sobre una parada que
+ * terminó en febrero es directamente falso, así que la etiqueta sale del motivo.
+ */
+const ETIQUETA_CORTE: Record<MotivoCorte, string> = {
+  EnVivo: "Ahora",
+  FinReal: "Cierre",
+  UltimaCarga: "Último registro",
+  FinPlan: "Fin plan",
+}
+
 interface Props {
   serie: ParadaSerie
-  /** Momento de evaluación: dibuja la línea de referencia "ahora". */
+  /** Momento hasta el que se midió: dibuja la línea de referencia. */
   ahora: string
   /** Fin planificado: la línea de meta. */
   finPlan: string
+  /** De dónde sale `ahora`. Decide el rótulo de la línea. */
+  motivoCorte?: MotivoCorte
 }
 
-export function ParadaChart({ serie, ahora, finPlan }: Props) {
+export function ParadaChart({ serie, ahora, finPlan, motivoCorte = "EnVivo" }: Props) {
   const datos = serie.puntos.map((p) => ({
     hora: p.hora,
     // Recharts corta la línea en null, que es justo lo que queremos para el
@@ -116,13 +129,15 @@ export function ParadaChart({ serie, ahora, finPlan }: Props) {
           />
         )}
 
-        {tickAhora && (
+        {/* Con el corte en el fin planificado las dos líneas caen en el mismo tick y
+            los rótulos se pisan. La de meta ya marca ese punto, así que ésta se omite. */}
+        {tickAhora && motivoCorte !== "FinPlan" && (
           <ReferenceLine
             x={tickAhora}
             stroke="currentColor"
             className="text-foreground"
             strokeWidth={1}
-            label={{ value: "Ahora", position: "insideTopLeft", fontSize: 11, fill: "currentColor" }}
+            label={{ value: ETIQUETA_CORTE[motivoCorte], position: "insideTopLeft", fontSize: 11, fill: "currentColor" }}
           />
         )}
 

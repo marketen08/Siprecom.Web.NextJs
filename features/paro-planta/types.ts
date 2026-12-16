@@ -12,6 +12,15 @@ export type Semaforo = "ADELANTADO" | "EN_TIEMPO" | "ATRASADO"
 /** De dónde sale la curva esperada. */
 export type ModoCurva = "Plan" | "CurvaS"
 
+/**
+ * Por qué el dashboard corta donde corta.
+ *
+ * Sólo `EnVivo` significa que el eje llega hasta hoy. En los otros tres el reloj
+ * está parado porque el proyecto terminó, y hay que decirlo en pantalla: un eje
+ * que termina en febrero sin explicar por qué se lee como un gráfico roto.
+ */
+export type MotivoCorte = "EnVivo" | "FinReal" | "UltimaCarga" | "FinPlan"
+
 export interface ParadaConfig {
   inicio: string | null
   finPlan: string | null
@@ -50,7 +59,14 @@ export interface ParadaConfigUpdate {
 
 export interface ParadaKpi {
   titulo: string
+  /**
+   * Momento de evaluación. NO es necesariamente el reloj: en una parada terminada
+   * es el corte. Mirar `motivoCorte` antes de rotularlo "ahora".
+   */
   ahora: string
+  motivoCorte: MotivoCorte
+  /** Atajo de `motivoCorte !== "EnVivo"`: el dashboard es una foto, no el vivo. */
+  relojCongelado: boolean
   inicio: string
   finPlan: string
   finReal: string | null
