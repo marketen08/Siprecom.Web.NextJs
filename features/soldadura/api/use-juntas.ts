@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { apiClient } from "@/lib/api-client"
 import type { ApiResponse, ImportPreview, ImportResultado } from "@/features/soldadura/types"
 import type {
-  Habilitacion, Junta, JuntaWrite, Linea, LineaWrite, Lote, LoteWrite, Pieza, PiezaWrite, ValidarSoldador,
+  Habilitacion, Isometrico, IsometricoWrite, Junta, JuntaWrite, Linea, LineaWrite, Lote, LoteWrite, Opcion, Pieza, PiezaWrite,
+  CampoAdicional, CampoAdicionalWrite, PruebaHidraulica, PruebaHidraulicaWrite, Spool, SpoolWrite, TablaProyectoItem, TablaProyectoWrite, TestPack, TestPackWrite, ValidarSoldador,
 } from "@/features/soldadura/types-juntas"
 
 /**
@@ -19,6 +20,12 @@ const K = {
   piezas: ["soldadura", "piezas"] as const,
   lotes: ["soldadura", "consumibles"] as const,
   juntas: ["soldadura", "juntas"] as const,
+  isometricos: ["soldadura", "isometricos"] as const,
+  spools: ["soldadura", "spools"] as const,
+  testpacks: ["soldadura", "testpacks"] as const,
+  tablas: ["soldadura", "tablas"] as const,
+  areasModulos: ["soldadura", "areas-modulos"] as const,
+  campos: ["soldadura", "campos-adicionales"] as const,
   vencimientos: ["soldadura", "vencimientos"] as const,
   soldadores: ["soldadura", "soldadores"] as const,
 }
@@ -59,17 +66,54 @@ function crud<TDto, TWrite>(ruta: string, clave: readonly string[], afecta: (rea
   }
 }
 
-export const lineas = crud<Linea, LineaWrite>("lineas", K.lineas, [K.juntas])
+export const lineas = crud<Linea, LineaWrite>("lineas", K.lineas, [K.juntas, K.isometricos])
+// La hoja cambia los contadores de su línea; el spool, los de su hoja; los dos se ven en la junta.
+export const isometricos = crud<Isometrico, IsometricoWrite>("isometricos", K.isometricos, [K.lineas, K.juntas])
+export const spools = crud<Spool, SpoolWrite>("spools", K.spools, [K.isometricos, K.juntas])
+export const testpacks = crud<TestPack, TestPackWrite>("testpacks", K.testpacks, [K.juntas])
+export const camposAdicionales = crud<CampoAdicional, CampoAdicionalWrite>("campos-adicionales", K.campos, [K.isometricos, K.juntas])
+export const tablasProyecto = crud<TablaProyectoItem, TablaProyectoWrite>("tablas", K.tablas, [K.isometricos])
+
+/** Historial de pruebas hidráulicas de un pack. */
+export function usePruebas(testPackId: string | null) {
+  return useQuery({
+    queryKey: [...K.testpacks, testPackId, "pruebas"],
+    queryFn: async () => (await apiClient.get<ApiResponse<PruebaHidraulica[]>>(`${BASE}/testpacks/${testPackId}/pruebas`)).data,
+    enabled: !!testPackId,
+  })
+}
+
+/** Registra la prueba hidráulica. Aprobada, libera el pack: cambia su estado y lo que acepta la junta. */
+export function useRegistrarPrueba() {
+  const invalidar = useInvalidar(K.testpacks, K.juntas)
+  return useMutation({
+    mutationFn: ({ testPackId, ...data }: PruebaHidraulicaWrite & { testPackId: string }) =>
+      apiClient.post<ApiResponse<TestPack>>(`${BASE}/testpacks/${testPackId}/pruebas`, data),
+    onSuccess: invalidar,
+  })
+}
+
+/** Áreas y módulos de la plataforma en el proyecto, para elegirlos en la hoja. */
+export function useAreasModulos() {
+  return useQuery({
+    queryKey: K.areasModulos,
+    queryFn: async () => (await apiClient.get<ApiResponse<{ areas: Opcion[]; modulos: Opcion[] }>>(`${BASE}/areas-modulos`)).data,
+  })
+}
 export const piezas = crud<Pieza, PiezaWrite>("piezas", K.piezas, [K.juntas])
 export const lotes = crud<Lote, LoteWrite>("consumibles", K.lotes, [K.juntas])
 
-const AFECTA_JUNTA = [K.lineas, K.lotes, K.piezas, K.vencimientos, K.soldadores]
+const AFECTA_JUNTA = [K.lineas, K.lotes, K.piezas, K.vencimientos, K.soldadores, K.isometricos, K.spools, K.testpacks]
 
-export function useJuntas(lineaId: string | null) {
+export function useJuntas(lineaId: string | null, isometricoId: string | null = null, incluirAnuladas = false) {
+  const params: Record<string, string> = {}
+  if (lineaId) params.lineaId = lineaId
+  if (isometricoId) params.isometricoId = isometricoId
+  if (incluirAnuladas) params.incluirAnuladas = "true"
   return useQuery({
-    queryKey: [...K.juntas, lineaId ?? "todas"],
+    queryKey: [...K.juntas, lineaId ?? "todas", isometricoId ?? "todas", incluirAnuladas],
     queryFn: async () =>
-      (await apiClient.get<ApiResponse<Junta[]>>(`${BASE}/juntas`, lineaId ? { lineaId } : undefined)).data,
+      (await apiClient.get<ApiResponse<Junta[]>>(`${BASE}/juntas`, Object.keys(params).length ? params : undefined)).data,
   })
 }
 
@@ -89,10 +133,11 @@ export function useUpdateJunta() {
   })
 }
 
-export function useDeleteJunta() {
+/** Anula la junta con su motivo. No se borra: queda visible con las anuladas. */
+export function useAnularJunta() {
   const invalidar = useInvalidar(K.juntas, ...AFECTA_JUNTA)
   return useMutation({
-    mutationFn: (id: string) => apiClient.delete(`${BASE}/juntas/${id}`),
+    mutationFn: ({ id, motivo }: { id: string; motivo: string }) => apiClient.post(`${BASE}/juntas/${id}/anular`, { motivo }),
     onSuccess: invalidar,
   })
 }

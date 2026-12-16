@@ -194,6 +194,8 @@ export interface Lote {
   soldador: string | null
   metodo: MetodoEnsayo
   claseCodigo: string | null
+  /** De dónde sale el porcentaje: tipo y material de la fila de la Matriz de END, o "% de la clase". */
+  grupo: string | null
   porcentaje: number
   ronda: number
   estado: EstadoLote
@@ -207,6 +209,8 @@ export interface Lote {
 
 export interface SolicitudWrite {
   fecha: string
+  /** Laboratorio habilitado. Si viene, manda sobre el texto. */
+  proveedorId?: string | null
   laboratorio?: string | null
   solicitadoPor?: string | null
   observaciones?: string | null
@@ -217,6 +221,7 @@ export interface Solicitud {
   id: string
   numero: number
   fecha: string
+  proveedorId: string | null
   laboratorio: string | null
   solicitadoPor: string | null
   observaciones: string | null
@@ -235,6 +240,7 @@ export interface InformeWrite {
   numero: string
   metodo: MetodoEnsayo
   fecha: string
+  proveedorId?: string | null
   laboratorio?: string | null
   personalEndId?: string | null
   items: InformeItem[]

@@ -24,15 +24,14 @@ interface Form {
   codigo: string
   descripcion: string
   claseId: string
-  isometrico: string
   elementoId: string | null
   elementoTag: string | null
 }
 
 /**
  * Lo que en cada disciplina hace de línea: la línea de piping, el tramo de ducto, la
- * estructura, el recipiente. Agrupa las juntas, les da su clase por defecto y es la
- * unidad del registro de trazabilidad.
+ * estructura, el recipiente. Agrupa sus hojas de isométrico (y por ellas sus juntas),
+ * les da su clase por defecto y es la unidad del registro de trazabilidad.
  */
 export default function LineasPage() {
   const { data, isLoading } = api.useList()
@@ -55,7 +54,6 @@ export default function LineasPage() {
       codigo: form.codigo.trim(),
       descripcion: opcional(form.descripcion),
       claseId: form.claseId || null,
-      isometrico: opcional(form.isometrico),
       elementoId: form.elementoId,
     }
     try {
@@ -69,10 +67,10 @@ export default function LineasPage() {
     <div className="space-y-4">
       <Encabezado
         titulo="Líneas"
-        descripcion="Líneas de piping, tramos de ducto, estructuras y recipientes. Cada una agrupa sus juntas, les da la clase por defecto y emite su registro de trazabilidad de soldadura, materiales y END."
+        descripcion="Líneas de piping, tramos de ducto, estructuras y recipientes. Cada una agrupa sus hojas de isométrico y sus juntas, les da la clase (piping class) por defecto y emite su registro de trazabilidad de soldadura, materiales y END."
       >
         <Button className="gap-2" disabled={!parametros}
-          onClick={() => { setError(null); setForm({ tipo: TipoLinea.Piping, codigo: "", descripcion: "", claseId: "", isometrico: "", elementoId: null, elementoTag: null }) }}>
+          onClick={() => { setError(null); setForm({ tipo: TipoLinea.Piping, codigo: "", descripcion: "", claseId: "", elementoId: null, elementoTag: null }) }}>
           <Plus className="h-4 w-4" /> Nueva línea
         </Button>
       </Encabezado>
@@ -85,7 +83,7 @@ export default function LineasPage() {
               <TableHead className="w-40 font-semibold text-gray-700">Tag</TableHead>
               <TableHead className="w-28 font-semibold text-gray-700">Tipo</TableHead>
               <TableHead className="w-24 font-semibold text-gray-700">Clase</TableHead>
-              <TableHead className="font-semibold text-gray-700">Isométrico</TableHead>
+              <TableHead className="font-semibold text-gray-700">Hojas</TableHead>
               <TableHead className="w-32 font-semibold text-gray-700 text-right">Juntas</TableHead>
               <TableHead className="w-48 font-semibold text-gray-700 text-right">Acciones</TableHead>
             </TableRow>
@@ -102,7 +100,11 @@ export default function LineasPage() {
                 <TableCell className="font-mono text-sm">{l.elementoTag ?? <span className="font-sans text-amber-700">Sin tag</span>}</TableCell>
                 <TableCell className="text-sm">{TIPO_LINEA_LABEL[l.tipo]}</TableCell>
                 <TableCell className="font-mono text-sm">{l.claseCodigo ?? "—"}</TableCell>
-                <TableCell className="text-sm">{l.isometrico ?? "—"}</TableCell>
+                <TableCell className="text-sm">
+                  {l.isometricos.length === 0
+                    ? <Link href={`/calidad/soldadura/isometricos?linea=${l.id}`} className="text-amber-700 hover:underline">Sin hojas</Link>
+                    : <Link href={`/calidad/soldadura/isometricos?linea=${l.id}`} className="font-mono text-blue-700 hover:underline">{l.isometricos.join(", ")}</Link>}
+                </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {l.soldadas} / {l.juntas}
                   <span className="block text-xs text-muted-foreground">soldadas</span>
@@ -112,12 +114,12 @@ export default function LineasPage() {
                   <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!parametros} title="Editar"
                     onClick={() => {
                       setError(null)
-                      setForm({ id: l.id, tipo: l.tipo, codigo: l.codigo, descripcion: l.descripcion ?? "", claseId: l.claseId ?? "", isometrico: l.isometrico ?? "", elementoId: l.elementoId ?? null, elementoTag: l.elementoTag })
+                      setForm({ id: l.id, tipo: l.tipo, codigo: l.codigo, descripcion: l.descripcion ?? "", claseId: l.claseId ?? "", elementoId: l.elementoId ?? null, elementoTag: l.elementoTag })
                     }}>
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600" disabled={!parametros || l.juntas > 0}
-                    title={l.juntas > 0 ? "La línea tiene juntas." : "Eliminar"}
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600" disabled={!parametros || l.isometricos.length > 0}
+                    title={l.isometricos.length > 0 ? "La línea tiene hojas de isométrico." : "Eliminar"}
                     onClick={() => { setError(null); setABorrar(l) }}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -134,8 +136,8 @@ export default function LineasPage() {
             <SheetTitle>{form?.id ? "Editar línea" : "Nueva línea"}</SheetTitle>
             <SheetDescription>
               {form?.id
-                ? "Cambiar el código rearma la identificación de todas sus juntas."
-                : "La clase y el isométrico son los que reciben por defecto sus juntas."}
+                ? "Las juntas se identifican por su hoja (ABCC-001): cambiar el código de la línea no las toca."
+                : "La clase es la que reciben por defecto sus juntas. Las hojas de isométrico se cargan en Isométricos."}
             </SheetDescription>
           </SheetHeader>
           {form && (
@@ -156,7 +158,6 @@ export default function LineasPage() {
                     {(clases.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.codigo}</option>)}
                   </select>
                 </Campo>
-                <Campo label="Isométrico / plano" className="col-span-2"><Input value={form.isometrico} onChange={(e) => setForm({ ...form, isometrico: e.target.value })} /></Campo>
                 <Campo label="Descripción" className="col-span-2"><Input value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} /></Campo>
               </div>
               <ErrorTexto error={error} />

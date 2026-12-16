@@ -29,7 +29,7 @@ interface Form {
 }
 
 const VACIO: Form = {
-  tipo: TipoPieza.Spool, codigo: "", descripcion: "", material: "", diametro: "", serieSchedule: "",
+  tipo: TipoPieza.Tubo, codigo: "", descripcion: "", material: "", diametro: "", serieSchedule: "",
   espesor: "", colada: "", certificado: "", piezaOrigenId: "",
 }
 
@@ -169,7 +169,7 @@ export default function PiezasPage() {
               <div className="grid grid-cols-2 gap-3">
                 <Campo label="Tipo">
                   <select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: Number(e.target.value) as TipoPieza })} className={CLASE_SELECT}>
-                    {Object.entries(TIPO_PIEZA_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    {Object.entries(TIPO_PIEZA_LABEL).filter(([v]) => Number(v) !== TipoPieza.Spool || Number(v) === form.tipo).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </Campo>
                 <Campo label="Código"><Input value={form.codigo} onChange={(e) => setForm({ ...form, codigo: e.target.value })} className="font-mono" /></Campo>

@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Pencil, Plus, Trash2 } from "lucide-react"
 
-import { personalEnd as api } from "@/features/soldadura/api/use-soldadura"
+import { personalEnd as api, proveedores } from "@/features/soldadura/api/use-soldadura"
 import { METODOS_END, NIVELES_END, fechaCorta, soloFecha, type PersonalEnd } from "@/features/soldadura/types"
 import {
   BotonArchivo, CLASE_SELECT, Campo, ConfirmarBorrado, Encabezado, ErrorTexto, EstadoBadge, FilaVacia,
@@ -19,7 +19,7 @@ interface Form {
   id?: string
   nombre: string
   documento: string
-  empresa: string
+  proveedorId: string
   metodo: string
   nivel: string
   normaCertificacion: string
@@ -28,7 +28,7 @@ interface Form {
 }
 
 const VACIO: Form = {
-  nombre: "", documento: "", empresa: "", metodo: "RT", nivel: "II",
+  nombre: "", documento: "", proveedorId: "", metodo: "RT", nivel: "II",
   normaCertificacion: "ISO 9712", numeroCertificado: "", vence: "",
 }
 
@@ -44,6 +44,8 @@ export default function PersonalEndPage() {
   const actualizar = api.useUpdate()
   const borrar = api.useDelete()
   const { padron } = usePermisosSoldadura()
+  const { data: padronProveedores } = proveedores.useList()
+  const laboratorios = (padronProveedores ?? []).filter((p) => p.habilitado && p.esLaboratorio)
 
   const [form, setForm] = useState<Form | null>(null)
   const [aBorrar, setABorrar] = useState<PersonalEnd | null>(null)
@@ -56,7 +58,7 @@ export default function PersonalEndPage() {
     const payload = {
       nombre: form.nombre.trim(),
       documento: opcional(form.documento),
-      empresa: opcional(form.empresa),
+      proveedorId: form.proveedorId || null,
       metodo: form.metodo,
       nivel: form.nivel,
       normaCertificacion: opcional(form.normaCertificacion),
@@ -88,7 +90,7 @@ export default function PersonalEndPage() {
               <TableHead className="w-20 font-semibold text-gray-700">Método</TableHead>
               <TableHead className="w-16 font-semibold text-gray-700">Nivel</TableHead>
               <TableHead className="font-semibold text-gray-700">Persona</TableHead>
-              <TableHead className="font-semibold text-gray-700">Empresa</TableHead>
+              <TableHead className="font-semibold text-gray-700">Laboratorio</TableHead>
               <TableHead className="font-semibold text-gray-700">Certificación</TableHead>
               <TableHead className="w-28 font-semibold text-gray-700">Vence</TableHead>
               <TableHead className="w-28 font-semibold text-gray-700">Estado</TableHead>
@@ -107,7 +109,7 @@ export default function PersonalEndPage() {
                     {p.nombre}
                     {p.documento && <span className="block text-xs text-muted-foreground">Doc. {p.documento}</span>}
                   </TableCell>
-                  <TableCell className="text-sm">{p.empresa || "—"}</TableCell>
+                  <TableCell className="text-sm">{p.proveedor || "—"}</TableCell>
                   <TableCell className="text-sm">
                     {p.normaCertificacion || "—"}
                     {p.numeroCertificado && <span className="block text-xs text-muted-foreground">{p.numeroCertificado}</span>}
@@ -120,7 +122,7 @@ export default function PersonalEndPage() {
                       onClick={() => {
                         setError(null)
                         setForm({
-                          id: p.id, nombre: p.nombre, documento: p.documento ?? "", empresa: p.empresa ?? "",
+                          id: p.id, nombre: p.nombre, documento: p.documento ?? "", proveedorId: p.proveedorId ?? "",
                           metodo: p.metodo, nivel: p.nivel, normaCertificacion: p.normaCertificacion ?? "",
                           numeroCertificado: p.numeroCertificado ?? "", vence: soloFecha(p.vence),
                         })
@@ -150,7 +152,16 @@ export default function PersonalEndPage() {
               <Campo label="Apellido y nombre"><Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></Campo>
               <div className="grid grid-cols-2 gap-3">
                 <Campo label="Documento"><Input value={form.documento} onChange={(e) => setForm({ ...form, documento: e.target.value })} /></Campo>
-                <Campo label="Laboratorio / empresa"><Input value={form.empresa} onChange={(e) => setForm({ ...form, empresa: e.target.value })} /></Campo>
+                <Campo label="Laboratorio" ayuda={laboratorios.length === 0 ? "No hay laboratorios habilitados: se cargan en Proveedores." : undefined}>
+                  <select value={form.proveedorId} onChange={(e) => setForm({ ...form, proveedorId: e.target.value })} className={CLASE_SELECT}>
+                    <option value="">—</option>
+                    {laboratorios.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+                    {/* El que tenía asignado, aunque ya no esté habilitado, para no perderlo al editar. */}
+                    {form.proveedorId && !laboratorios.some((l) => l.id === form.proveedorId) && (
+                      <option value={form.proveedorId}>{(padronProveedores ?? []).find((p) => p.id === form.proveedorId)?.nombre ?? "(no habilitado)"}</option>
+                    )}
+                  </select>
+                </Campo>
                 <Campo label="Método">
                   <select value={form.metodo} onChange={(e) => setForm({ ...form, metodo: e.target.value })} className={CLASE_SELECT}>
                     {METODOS_END.map((m) => <option key={m} value={m}>{m}</option>)}
