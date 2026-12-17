@@ -1,4 +1,4 @@
-import type { AlineacionTexto, CampoOpcion, CampoTablaColumna, CampoTablaFila, CampoTipoDato } from "@/features/planillas/types"
+import type { AlineacionTexto, CampoOpcion, CampoTablaColumna, CampoTablaFila, CampoTipoDato, ColorFondo } from "@/features/planillas/types"
 
 export interface Campo {
   id: string
@@ -27,10 +27,15 @@ export interface Campo {
    * vez de un Sí/No. El valor sigue siendo un booleano — cambia sólo la presentación.
    */
   mostrarComoMarca?: boolean
+  /** Casilla de marca a la derecha de la etiqueta (sólo con mostrarComoMarca). */
+  marcaDerecha?: boolean
   /** Estilo de Label (sólo cuando tipoDato === 10). */
   negrita?: boolean
   conBorde?: boolean
-  fondoGris?: boolean
+  /** Color de fondo del bloque (0 Ninguno, 1 Gris, 2 Celeste, 3 Amarillo, 4 Verde). */
+  colorFondo?: ColorFondo
+  /** Texto fijo en itálica (Label / Nota). */
+  italica?: boolean
   alineacion?: AlineacionTexto
   sinPadding?: boolean
   sinMargen?: boolean
@@ -85,10 +90,15 @@ export interface CampoCreateInput {
   textoLargo?: string | null
   /** Sólo Boolean (tipoDato === 4): casilla de marca (X / vacío) en vez de Sí/No. */
   mostrarComoMarca?: boolean
+  /** Casilla de marca a la derecha de la etiqueta (sólo con mostrarComoMarca). */
+  marcaDerecha?: boolean
   esObligatorioDefault?: boolean
   negrita?: boolean
   conBorde?: boolean
-  fondoGris?: boolean
+  /** Color de fondo del bloque (0 Ninguno, 1 Gris, 2 Celeste, 3 Amarillo, 4 Verde). */
+  colorFondo?: ColorFondo
+  /** Texto fijo en itálica (Label / Nota). */
+  italica?: boolean
   alineacion?: AlineacionTexto
   sinPadding?: boolean
   sinMargen?: boolean
@@ -113,10 +123,15 @@ export interface CampoUpdateInput {
   textoLargo?: string | null
   /** Sólo Boolean (tipoDato === 4): casilla de marca (X / vacío) en vez de Sí/No. */
   mostrarComoMarca?: boolean
+  /** Casilla de marca a la derecha de la etiqueta (sólo con mostrarComoMarca). */
+  marcaDerecha?: boolean
   esObligatorioDefault?: boolean
   negrita?: boolean
   conBorde?: boolean
-  fondoGris?: boolean
+  /** Color de fondo del bloque (0 Ninguno, 1 Gris, 2 Celeste, 3 Amarillo, 4 Verde). */
+  colorFondo?: ColorFondo
+  /** Texto fijo en itálica (Label / Nota). */
+  italica?: boolean
   alineacion?: AlineacionTexto
   sinPadding?: boolean
   sinMargen?: boolean

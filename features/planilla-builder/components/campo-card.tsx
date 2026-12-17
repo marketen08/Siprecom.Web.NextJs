@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react"
 import { ArrowDown, ArrowUp, Trash2, ChevronDown, ChevronUp, Plus, X } from "lucide-react"
 
-import type { PlanillaCampoDetalle, CampoTipoDato, CampoListaRenderMode, PlanillaSeccion, AlineacionTexto, TamanoTexto } from "@/features/planillas/types"
-import { CAMPO_TIPO_DATO, CAMPO_LISTA_RENDER_MODE_LABEL, CAMPO_LISTA_RENDER_MODE_OPCIONES, CAMPO_TAMANO_OPCIONES, ALINEACION_TEXTO_LABEL, TAMANO_TEXTO_LABEL, TAMANO_TEXTO_CLASS } from "@/features/planillas/types"
+import type { PlanillaCampoDetalle, CampoTipoDato, CampoListaRenderMode, PlanillaSeccion, AlineacionTexto, TamanoTexto, ColorFondo } from "@/features/planillas/types"
+import { CAMPO_TIPO_DATO, CAMPO_LISTA_RENDER_MODE_LABEL, CAMPO_LISTA_RENDER_MODE_OPCIONES, CAMPO_TAMANO_OPCIONES, ALINEACION_TEXTO_LABEL, TAMANO_TEXTO_LABEL, TAMANO_TEXTO_CLASS, COLOR_FONDO_LABEL, COLOR_FONDO_HEX } from "@/features/planillas/types"
 import { useRemoveCampo } from "@/features/planillas/api/use-remove-campo"
 import { useUpdateCampo } from "@/features/planillas/api/use-update-campo"
 import {
@@ -17,6 +17,7 @@ import { useDeleteOpcion } from "@/features/campos/api/use-delete-opcion"
 import { TABLA_MAX_FILAS } from "@/features/campos/lib/tabla-limites"
 import { CampoTablaEditor } from "./campo-tabla-editor"
 import { ApropiarCampoAviso } from "./apropiar-campo-aviso"
+import { SelectorColorFondo } from "./selector-color-fondo"
 
 import {
   Select,
@@ -62,11 +63,13 @@ type PayloadOverrides = Partial<{
   altoMm?: number | null
   negrita?: boolean | null
   conBorde?: boolean | null
-  fondoGris?: boolean | null
+  colorFondo?: ColorFondo | null
+  italica?: boolean | null
   alineacionLabel?: AlineacionTexto | null
   tamanoTexto?: TamanoTexto | null
   sinPadding?: boolean | null
   sinMargen?: boolean | null
+  marcaDerecha?: boolean | null
 }>
 
 /**
@@ -95,11 +98,13 @@ function payloadUpdate(c: PlanillaCampoDetalle, planillaId: string, overrides: P
     altoMm: c.altoMmOverride ?? null,
     negrita: c.negritaOverride ?? null,
     conBorde: c.conBordeOverride ?? null,
-    fondoGris: c.fondoGrisOverride ?? null,
+    colorFondo: c.colorFondoOverride ?? null,
+    italica: c.italicaOverride ?? null,
     alineacionLabel: c.alineacionLabelOverride ?? null,
     tamanoTexto: c.tamanoTextoOverride ?? null,
     sinPadding: c.sinPaddingOverride ?? null,
     sinMargen: c.sinMargenOverride ?? null,
+    marcaDerecha: c.marcaDerechaOverride ?? null,
     ...overrides,
   }
 }
@@ -133,6 +138,8 @@ export function CampoCard({ campo, planillaId, secciones, allCampos, previousCam
   const isEspacio = campo.campoTipoDato === 13
   const isCroquis = campo.campoTipoDato === 14
   const isNota = campo.campoTipoDato === 15
+  // Boolean presentado como casilla. Sólo ahí tiene sentido elegir de qué lado va.
+  const isMarca = campo.campoTipoDato === 4 && (campo.campoMostrarComoMarca ?? false)
   const isTextoArea = campo.campoTipoDato === 12
   // "Con opciones" agrupa Lista y Checklist para el editor de opciones.
   // La Leyenda reusa CampoOpcion (código + descripción), así que comparte editor.
@@ -213,7 +220,8 @@ export function CampoCard({ campo, planillaId, secciones, allCampos, previousCam
   const updateLabelStyle = (overrides: Partial<{
     negrita: boolean
     conBorde: boolean
-    fondoGris: boolean
+    colorFondo: ColorFondo
+    italica: boolean
     alineacionLabel: AlineacionTexto
     tamanoTexto: TamanoTexto
     sinPadding: boolean
@@ -222,13 +230,23 @@ export function CampoCard({ campo, planillaId, secciones, allCampos, previousCam
     updateMutation.mutate(buildUpdatePayload({
       negrita: campo.campoNegrita ?? false,
       conBorde: campo.campoConBorde ?? false,
-      fondoGris: campo.campoFondoGris ?? false,
+      colorFondo: campo.campoColorFondo ?? 0,
+      italica: campo.campoItalica ?? false,
       alineacionLabel: campo.campoAlineacion ?? 0,
       tamanoTexto: campo.campoTamanoTexto ?? 0,
       sinPadding: campo.campoSinPadding ?? false,
       sinMargen: campo.campoSinMargen ?? false,
       ...overrides,
     }))
+  }
+
+  /**
+   * Lado de la casilla de un Boolean con marca. Va aparte de `updateLabelStyle`: no es
+   * estilo de texto fijo y aplica a otro tipo de campo, así que arrastrar los flags de
+   * Label le crearía overrides que no vienen al caso.
+   */
+  const updateMarcaDerecha = (valor: boolean) => {
+    updateMutation.mutate(buildUpdatePayload({ marcaDerecha: valor }))
   }
 
   const handleToggle = (field: "esObligatorio" | "visible" | "soloLectura", value: boolean) => {
@@ -949,13 +967,11 @@ export function CampoCard({ campo, planillaId, secciones, allCampos, previousCam
                     disabled={updateMutation.isPending} />
                   {isCroquis ? "Recuadro alrededor del dibujo" : "Recuadro (para dibujar)"}
                 </label>
-                <label className="flex items-center gap-1.5 text-xs cursor-pointer">
-                  <input type="checkbox" className="h-4 w-4 rounded border-gray-300"
-                    checked={campo.campoFondoGris ?? false}
-                    onChange={(e) => updateLabelStyle({ fondoGris: e.target.checked })}
-                    disabled={updateMutation.isPending} />
-                  Fondo gris
-                </label>
+                <SelectorColorFondo
+                  value={campo.campoColorFondo ?? 0}
+                  disabled={updateMutation.isPending}
+                  onChange={(colorFondo) => updateLabelStyle({ colorFondo })}
+                />
                 <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                   <input type="checkbox" className="h-4 w-4 rounded border-gray-300"
                     checked={campo.campoSinMargen ?? false}
@@ -963,6 +979,31 @@ export function CampoCard({ campo, planillaId, secciones, allCampos, previousCam
                     disabled={updateMutation.isPending} />
                   Sin margen
                 </label>
+              </div>
+            </div>
+          )}
+
+          {/* Boolean con casilla (4 + mostrarComoMarca): de qué lado va el cuadrito.
+              Override de ESTA planilla — el mismo campo del catálogo puede ir con la
+              casilla adelante acá y atrás en una planilla que copia el formato de un
+              cliente. */}
+          {isMarca && (
+            <div className="space-y-2 rounded-md border border-gray-200 bg-gray-50/60 p-3">
+              <Label className="text-xs font-semibold">Casilla de marca</Label>
+              <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+                <input type="checkbox" className="h-4 w-4 rounded border-gray-300"
+                  checked={campo.campoMarcaDerecha ?? false}
+                  onChange={(e) => updateMarcaDerecha(e.target.checked)}
+                  disabled={updateMutation.isPending} />
+                Casilla a la derecha de la etiqueta
+              </label>
+              <div className="text-xs text-muted-foreground">
+                Así se imprime:{" "}
+                <span className="font-mono text-foreground">
+                  {campo.campoMarcaDerecha
+                    ? `${campo.campoEtiqueta || "Etiqueta"} ☐`
+                    : `☐ ${campo.campoEtiqueta || "Etiqueta"}`}
+                </span>
               </div>
             </div>
           )}
@@ -996,11 +1037,16 @@ export function CampoCard({ campo, planillaId, secciones, allCampos, previousCam
                 </label>
                 <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                   <input type="checkbox" className="h-4 w-4 rounded border-gray-300"
-                    checked={campo.campoFondoGris ?? false}
-                    onChange={(e) => updateLabelStyle({ fondoGris: e.target.checked })}
+                    checked={campo.campoItalica ?? false}
+                    onChange={(e) => updateLabelStyle({ italica: e.target.checked })}
                     disabled={updateMutation.isPending} />
-                  Fondo gris
+                  Itálica
                 </label>
+                <SelectorColorFondo
+                  value={campo.campoColorFondo ?? 0}
+                  disabled={updateMutation.isPending}
+                  onChange={(colorFondo) => updateLabelStyle({ colorFondo })}
+                />
                 <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                   <input type="checkbox" className="h-4 w-4 rounded border-gray-300"
                     checked={campo.campoSinPadding ?? false}
@@ -1046,8 +1092,13 @@ export function CampoCard({ campo, planillaId, secciones, allCampos, previousCam
               </div>
               {/* Preview */}
               <div
-                className={`${TAMANO_TEXTO_CLASS[(campo.campoTamanoTexto ?? 0) as TamanoTexto]} ${isNota ? "whitespace-pre-line " : ""}${campo.campoSinPadding ? "" : "px-2 py-1"} ${campo.campoFondoGris ? "bg-gray-100" : ""} ${campo.campoConBorde ? "border border-gray-300" : ""} ${campo.campoNegrita ? "font-bold" : ""}`}
-                style={{ textAlign: campo.campoAlineacion === 1 ? "center" : campo.campoAlineacion === 2 ? "right" : "left" }}
+                className={`${TAMANO_TEXTO_CLASS[(campo.campoTamanoTexto ?? 0) as TamanoTexto]} ${isNota ? "whitespace-pre-line " : ""}${campo.campoSinPadding ? "" : "px-2 py-1"} ${campo.campoConBorde ? "border border-gray-300" : ""} ${campo.campoNegrita ? "font-bold" : ""} ${campo.campoItalica ? "italic" : ""}`}
+                style={{
+                  textAlign: campo.campoAlineacion === 1 ? "center" : campo.campoAlineacion === 2 ? "right" : "left",
+                  // Inline y no una clase de Tailwind: el preview tiene que mostrar el
+                  // MISMO hex que va a imprimir el PDF (ver COLOR_FONDO_HEX).
+                  backgroundColor: COLOR_FONDO_HEX[(campo.campoColorFondo ?? 0) as ColorFondo],
+                }}
               >
                 {(isNota ? campo.campoTextoLargo : campo.campoEtiqueta) || (isNota ? "Nota sin texto" : "Label")}
               </div>

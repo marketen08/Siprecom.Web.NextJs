@@ -90,6 +90,12 @@ export interface PlanillaSeccion {
   orden: number
   /** Si es false, el header de la sección no se dibuja en el PDF. Default true. */
   mostrarTitulo?: boolean
+  /** Título centrado dentro de su banda. Default false. */
+  centrado?: boolean
+  /** Color de la banda del título. 0 = estilo histórico (texto + línea). */
+  colorFondo?: ColorFondo
+  /** La sección arranca en una hoja nueva del PDF. Default false. */
+  saltoPaginaAntes?: boolean
 }
 
 export interface CampoOpcion {
@@ -183,6 +189,37 @@ export const ALINEACION_TEXTO_LABEL: Record<AlineacionTexto, string> = {
   0: "Izquierda",
   1: "Centro",
   2: "Derecha",
+}
+
+/**
+ * Color de fondo de un bloque (Label / Nota / Espacio) y de la banda de título de una
+ * sección. 0 Ninguno, 1 Gris, 2 Celeste, 3 Amarillo, 4 Verde.
+ *
+ * Reemplaza al booleano `fondoGris`, que sólo podía gris. Es la misma tabla que el enum
+ * ColorFondo del backend.
+ */
+export type ColorFondo = 0 | 1 | 2 | 3 | 4
+
+export const COLOR_FONDO_LABEL: Record<ColorFondo, string> = {
+  0: "Sin fondo",
+  1: "Gris",
+  2: "Celeste",
+  3: "Amarillo",
+  4: "Verde",
+}
+
+/**
+ * Hex de cada preset: los mismos valores que `ColorFondoExt.Hex` del backend, para que
+ * el diseñador no mienta sobre el color que va a salir impreso. Se usan como estilo
+ * inline y no como clase de Tailwind justamente por eso — una clase `bg-blue-50` sería
+ * otro color que el del PDF.
+ */
+export const COLOR_FONDO_HEX: Record<ColorFondo, string | undefined> = {
+  0: undefined,
+  1: "#EEEEEE",
+  2: "#DBEEF4",
+  3: "#FEF3C7",
+  4: "#DCFCE7",
 }
 
 /** Columna de un campo Tabla (tipoDato === 9). Encabezado definido al diseñar la planilla. */
@@ -321,10 +358,20 @@ export interface PlanillaCampoDetalle {
    */
   campoNegrita?: boolean
   campoConBorde?: boolean
+  /** Color de fondo EFECTIVO del bloque (override o catálogo). */
+  campoColorFondo?: ColorFondo
+  /**
+   * DERIVADO de `campoColorFondo` (true cuando es Gris). Lo publica el backend sólo
+   * para la app mobile instalada; en la web usar `campoColorFondo`.
+   */
   campoFondoGris?: boolean
+  /** Itálica EFECTIVA del texto fijo (override o catálogo). */
+  campoItalica?: boolean
   campoAlineacion?: AlineacionTexto
   campoSinPadding?: boolean
   campoSinMargen?: boolean
+  /** Lado EFECTIVO de la casilla de un Boolean con marca: true = a la derecha. */
+  campoMarcaDerecha?: boolean
   /** Tamaño de letra EFECTIVO del texto fijo (override o catálogo). */
   campoTamanoTexto?: TamanoTexto
   /** Filas efectivas del área de texto. Solo si campoTipoDato === 12 (TextoArea). Default 3. */
@@ -363,11 +410,13 @@ export interface PlanillaCampoDetalle {
   altoMmOverride?: number | null
   negritaOverride?: boolean | null
   conBordeOverride?: boolean | null
-  fondoGrisOverride?: boolean | null
+  colorFondoOverride?: ColorFondo | null
+  italicaOverride?: boolean | null
   alineacionLabelOverride?: AlineacionTexto | null
   sinPaddingOverride?: boolean | null
   sinMargenOverride?: boolean | null
   tamanoTextoOverride?: TamanoTexto | null
+  marcaDerechaOverride?: boolean | null
 }
 
 export interface PlanillaEstructura {
@@ -434,6 +483,12 @@ export interface PlanillaSeccionCreateInput {
   descripcion?: string
   orden: number
   mostrarTitulo?: boolean
+  /** Título centrado dentro de su banda. Default false. */
+  centrado?: boolean
+  /** Color de la banda del título. 0 = estilo histórico (texto + línea). */
+  colorFondo?: ColorFondo
+  /** La sección arranca en una hoja nueva del PDF. Default false. */
+  saltoPaginaAntes?: boolean
 }
 
 export interface PlanillaSeccionUpdateInput {
@@ -444,6 +499,12 @@ export interface PlanillaSeccionUpdateInput {
   descripcion?: string
   orden: number
   mostrarTitulo?: boolean
+  /** Título centrado dentro de su banda. Default false. */
+  centrado?: boolean
+  /** Color de la banda del título. 0 = estilo histórico (texto + línea). */
+  colorFondo?: ColorFondo
+  /** La sección arranca en una hoja nueva del PDF. Default false. */
+  saltoPaginaAntes?: boolean
 }
 
 export interface PlanillaCampoCreateInput {
@@ -476,13 +537,16 @@ export interface PlanillaCampoCreateInput {
   altoMm?: number | null
   negrita?: boolean | null
   conBorde?: boolean | null
-  fondoGris?: boolean | null
+  colorFondo?: ColorFondo | null
+  italica?: boolean | null
   /** Alineación del texto de un Label — distinta de `alineacionEtiqueta`. */
   alineacionLabel?: AlineacionTexto | null
   sinPadding?: boolean | null
   sinMargen?: boolean | null
   /** Override del tamaño de letra del texto fijo. null = hereda del catálogo. */
   tamanoTexto?: TamanoTexto | null
+  /** Override del lado de la casilla de un Boolean con marca. null = hereda. */
+  marcaDerecha?: boolean | null
 }
 
 export interface PlanillaCampoUpdateInput {
@@ -516,11 +580,14 @@ export interface PlanillaCampoUpdateInput {
   altoMm?: number | null
   negrita?: boolean | null
   conBorde?: boolean | null
-  fondoGris?: boolean | null
+  colorFondo?: ColorFondo | null
+  italica?: boolean | null
   /** Alineación del texto de un Label — distinta de `alineacionEtiqueta`. */
   alineacionLabel?: AlineacionTexto | null
   sinPadding?: boolean | null
   sinMargen?: boolean | null
   /** Override del tamaño de letra del texto fijo. null = hereda del catálogo. */
   tamanoTexto?: TamanoTexto | null
+  /** Override del lado de la casilla de un Boolean con marca. null = hereda. */
+  marcaDerecha?: boolean | null
 }
