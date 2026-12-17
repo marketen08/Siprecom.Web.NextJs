@@ -155,14 +155,29 @@ export const CAMPO_TIPO_DATO_ENTRIES_SORTED: Array<[string, string]> =
 /** Alineación horizontal del texto de un campo Label. 0=Izquierda, 1=Centro, 2=Derecha. */
 export type AlineacionTexto = 0 | 1 | 2
 
-/** Tamaño de letra de un texto fijo (Label / Nota). 0 Normal, 1 Grande, 2 Título. */
-export type TamanoTexto = 0 | 1 | 2
+/**
+ * Tamaño de letra de un texto fijo (Label / Nota). 0 Normal, 1 Grande, 2 Título,
+ * 3 Pequeño.
+ *
+ * Pequeño es el último número aunque sea el primero de la escala: el valor se guarda
+ * en la base y viaja en los JSON de export, así que renumerar habría reinterpretado
+ * lo ya cargado. El orden para mostrarlo está en TAMANO_TEXTO_ORDEN.
+ */
+export type TamanoTexto = 0 | 1 | 2 | 3
 
 export const TAMANO_TEXTO_LABEL: Record<TamanoTexto, string> = {
   0: "Normal",
   1: "Grande",
   2: "Título",
+  3: "Pequeño",
 }
+
+/**
+ * De menor a mayor, para los selectores. El orden numérico del enum es el de
+ * incorporación, no el de tamaño (ver TamanoTexto), así que iterar el Record con
+ * Object.entries dejaría "Pequeño" después de "Título".
+ */
+export const TAMANO_TEXTO_ORDEN: TamanoTexto[] = [3, 0, 1, 2]
 
 /**
  * Puntos de cada preset. Es la misma tabla que TamanoTextoExt.EnPuntos del backend: el PDF
@@ -172,6 +187,7 @@ export const TAMANO_TEXTO_PT: Record<TamanoTexto, number> = {
   0: 9,
   1: 13,
   2: 20,
+  3: 7.5,
 }
 
 /**
@@ -183,6 +199,7 @@ export const TAMANO_TEXTO_CLASS: Record<TamanoTexto, string> = {
   0: "text-sm",
   1: "text-xl",
   2: "text-3xl",
+  3: "text-xs",
 }
 
 export const ALINEACION_TEXTO_LABEL: Record<AlineacionTexto, string> = {
