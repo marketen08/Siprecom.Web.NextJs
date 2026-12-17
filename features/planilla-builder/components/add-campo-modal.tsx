@@ -17,6 +17,9 @@ import {
   CAMPO_FIELD_MAP,
 } from "@/features/campos/lib/apply-server-errors"
 import type { ApiError } from "@/lib/api-client"
+import type { ColorFondo } from "@/features/planillas/types"
+import { COLOR_FONDO_HEX } from "@/features/planillas/types"
+import { SelectorColorFondo } from "./selector-color-fondo"
 import { slugifyCodigoCampo } from "@/features/campos/lib/slugify-codigo"
 import { CHECKLIST_PRESETS } from "@/features/campos/lib/checklist-presets"
 import {
@@ -140,9 +143,12 @@ export function AddCampoModal({
   // Imagen pre-cargada para campo nuevo de tipo Imagen (sube primero, recibe URL).
   const [imagenUrl, setImagenUrl] = useState<string | undefined>(undefined)
   // Estilo para campo nuevo de tipo Label.
-  const [labelStyle, setLabelStyle] = useState<{ negrita: boolean; conBorde: boolean; fondoGris: boolean; alineacion: AlineacionTexto; sinPadding: boolean; sinMargen: boolean }>({
-    negrita: false, conBorde: false, fondoGris: false, alineacion: 0, sinPadding: false, sinMargen: false,
+  const [labelStyle, setLabelStyle] = useState<{ negrita: boolean; conBorde: boolean; colorFondo: ColorFondo; italica: boolean; alineacion: AlineacionTexto; sinPadding: boolean; sinMargen: boolean }>({
+    negrita: false, conBorde: false, colorFondo: 0, italica: false, alineacion: 0, sinPadding: false, sinMargen: false,
   })
+  // Lado de la casilla de un Boolean con marca. Default false = a la izquierda, que
+  // es como se venían imprimiendo.
+  const [marcaDerecha, setMarcaDerecha] = useState(false)
   // Obligatoriedad del campo en ESTA planilla. En "Existente" se precarga del
   // EsObligatorioDefault del campo; en "Nuevo" además se guarda como default del campo.
   // Arranca en true: la mayoría de los campos de una planilla son datos que hay que
@@ -219,7 +225,8 @@ export function AddCampoModal({
     setOpcionInput({ valor: "", etiqueta: "" })
     setOpcionesManualOrder(false)
     setImagenUrl(undefined)
-    setLabelStyle({ negrita: false, conBorde: false, fondoGris: false, alineacion: 0, sinPadding: false, sinMargen: false })
+    setLabelStyle({ negrita: false, conBorde: false, colorFondo: 0, italica: false, alineacion: 0, sinPadding: false, sinMargen: false })
+    setMarcaDerecha(false)
     setEsObligatorio(true)
     setCodigoSucio(false)
     setBulkTipo(11)
@@ -311,8 +318,10 @@ export function AddCampoModal({
         esObligatorioDefault: esObligatorio,
         // Estilo del Label (display-only).
         ...(values.tipoDato === 10
-          ? { negrita: labelStyle.negrita, conBorde: labelStyle.conBorde, fondoGris: labelStyle.fondoGris, alineacion: labelStyle.alineacion, sinPadding: labelStyle.sinPadding, sinMargen: labelStyle.sinMargen }
+          ? { negrita: labelStyle.negrita, conBorde: labelStyle.conBorde, colorFondo: labelStyle.colorFondo, italica: labelStyle.italica, alineacion: labelStyle.alineacion, sinPadding: labelStyle.sinPadding, sinMargen: labelStyle.sinMargen }
           : {}),
+        // Lado de la casilla: sólo tiene sentido en un Boolean presentado como marca.
+        ...(values.tipoDato === 4 && values.mostrarComoMarca ? { marcaDerecha } : {}),
       })
       const newCampoId = res?.data?.id ?? res?.id
       if (!newCampoId) return
@@ -1108,6 +1117,32 @@ export function AddCampoModal({
                   />
                 )}
 
+                {/* De qué lado va el cuadrito. Sólo con la casilla activada: en un
+                    Boolean Sí/No no hay casilla que ubicar. Las planillas de cliente
+                    casi siempre lo ponen después del texto. */}
+                {isBooleanNuevo && form.watch("mostrarComoMarca") && (
+                  <div className="space-y-1">
+                    <label className="flex flex-row items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={marcaDerecha}
+                        onChange={(e) => setMarcaDerecha(e.target.checked)}
+                        disabled={isPending}
+                        className="h-4 w-4 cursor-pointer"
+                      />
+                      <span className="text-sm font-normal">Casilla a la derecha de la etiqueta</span>
+                    </label>
+                    <p className="text-[10px] text-muted-foreground">
+                      Así se imprime:{" "}
+                      <span className="font-mono">
+                        {marcaDerecha
+                          ? `${form.watch("etiqueta") || "Etiqueta"} ☐`
+                          : `☐ ${form.watch("etiqueta") || "Etiqueta"}`}
+                      </span>
+                    </p>
+                  </div>
+                )}
+
                 {/* Sub-sección Imagen: subir archivo + preview */}
                 {isImagenNuevo && (
                   <div className="space-y-2 rounded-md border border-blue-100 bg-blue-50/40 p-3">
@@ -1185,10 +1220,14 @@ export function AddCampoModal({
                       </label>
                       <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                         <input type="checkbox" className="h-4 w-4 rounded border-gray-300"
-                          checked={labelStyle.fondoGris}
-                          onChange={(e) => setLabelStyle((s) => ({ ...s, fondoGris: e.target.checked }))} />
-                        Fondo gris
+                          checked={labelStyle.italica}
+                          onChange={(e) => setLabelStyle((s) => ({ ...s, italica: e.target.checked }))} />
+                        Itálica
                       </label>
+                      <SelectorColorFondo
+                        value={labelStyle.colorFondo}
+                        onChange={(colorFondo) => setLabelStyle((s) => ({ ...s, colorFondo }))}
+                      />
                       <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                         <input type="checkbox" className="h-4 w-4 rounded border-gray-300"
                           checked={labelStyle.sinPadding}
@@ -1216,8 +1255,11 @@ export function AddCampoModal({
                     </div>
                     {/* Preview */}
                     <div
-                      className={`text-sm ${labelStyle.sinPadding ? "" : "px-2 py-1"} ${labelStyle.fondoGris ? "bg-gray-100" : ""} ${labelStyle.conBorde ? "border border-gray-300" : ""} ${labelStyle.negrita ? "font-bold" : ""}`}
-                      style={{ textAlign: labelStyle.alineacion === 1 ? "center" : labelStyle.alineacion === 2 ? "right" : "left" }}
+                      className={`text-sm ${labelStyle.sinPadding ? "" : "px-2 py-1"} ${labelStyle.conBorde ? "border border-gray-300" : ""} ${labelStyle.negrita ? "font-bold" : ""} ${labelStyle.italica ? "italic" : ""}`}
+                      style={{
+                        textAlign: labelStyle.alineacion === 1 ? "center" : labelStyle.alineacion === 2 ? "right" : "left",
+                        backgroundColor: COLOR_FONDO_HEX[labelStyle.colorFondo],
+                      }}
                     >
                       {form.watch("etiqueta") || "Vista previa del label"}
                     </div>

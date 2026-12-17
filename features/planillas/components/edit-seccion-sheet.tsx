@@ -4,7 +4,9 @@ import { useEffect, useState } from "react"
 
 import { useOpenSeccion } from "../hooks/use-open-seccion"
 import { useUpdateSeccion } from "../api/use-update-seccion"
-import type { PlanillaSeccion } from "../types"
+import type { PlanillaSeccion, ColorFondo } from "../types"
+import { COLOR_FONDO_HEX } from "../types"
+import { SelectorColorFondo } from "@/features/planilla-builder/components/selector-color-fondo"
 
 import {
   Sheet,
@@ -32,6 +34,9 @@ export function EditSeccionSheet({ secciones, planillaId }: EditSeccionSheetProp
   const [nombreAlt, setNombreAlt] = useState("")
   const [descripcion, setDescripcion] = useState("")
   const [mostrarTitulo, setMostrarTitulo] = useState(true)
+  const [centrado, setCentrado] = useState(false)
+  const [colorFondo, setColorFondo] = useState<ColorFondo>(0)
+  const [saltoPaginaAntes, setSaltoPaginaAntes] = useState(false)
 
   const mutation = useUpdateSeccion()
 
@@ -43,8 +48,20 @@ export function EditSeccionSheet({ secciones, planillaId }: EditSeccionSheetProp
       setDescripcion(seccion.descripcion ?? "")
       // Default true por compat con secciones viejas (backend hace lo mismo).
       setMostrarTitulo(seccion.mostrarTitulo ?? true)
+      setCentrado(seccion.centrado ?? false)
+      setColorFondo(seccion.colorFondo ?? 0)
+      setSaltoPaginaAntes(seccion.saltoPaginaAntes ?? false)
     }
-  }, [seccion?.id, seccion?.nombre, seccion?.nombreAlt, seccion?.descripcion, seccion?.mostrarTitulo])
+  }, [
+    seccion?.id,
+    seccion?.nombre,
+    seccion?.nombreAlt,
+    seccion?.descripcion,
+    seccion?.mostrarTitulo,
+    seccion?.centrado,
+    seccion?.colorFondo,
+    seccion?.saltoPaginaAntes,
+  ])
 
   const handleSave = () => {
     if (!seccion || !nombre.trim()) return
@@ -57,6 +74,9 @@ export function EditSeccionSheet({ secciones, planillaId }: EditSeccionSheetProp
         descripcion: descripcion.trim() || undefined,
         orden: seccion.orden,
         mostrarTitulo,
+        centrado,
+        colorFondo,
+        saltoPaginaAntes,
       },
       { onSuccess: close }
     )
@@ -129,6 +149,67 @@ export function EditSeccionSheet({ secciones, planillaId }: EditSeccionSheetProp
                   <span className="block text-xs text-muted-foreground">
                     Si lo desactivás, la sección funciona sólo como agrupador en el
                     editor — los campos se emiten al PDF sin el bloque de título.
+                  </span>
+                </span>
+              </label>
+
+              {/* Estilo de la banda. Sólo tiene sentido con el título visible. */}
+              {mostrarTitulo && (
+                <div className="space-y-3 rounded-md border border-gray-200 bg-gray-50/60 p-3">
+                  <Label className="text-xs font-semibold">Estilo del título</Label>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-gray-300"
+                        checked={centrado}
+                        onChange={(e) => setCentrado(e.target.checked)}
+                        disabled={mutation.isPending}
+                      />
+                      Centrado
+                    </label>
+                    <SelectorColorFondo
+                      value={colorFondo}
+                      onChange={setColorFondo}
+                      disabled={mutation.isPending}
+                      etiqueta="Banda"
+                    />
+                  </div>
+
+                  <p className="text-xs text-muted-foreground">
+                    Con un color, el título se dibuja dentro de una banda con borde —el
+                    formato de las planillas de cliente— en vez del texto con una línea
+                    abajo.
+                  </p>
+
+                  {/* Vista previa con el MISMO hex que usa el PDF. */}
+                  <div
+                    className={`text-sm font-bold uppercase ${colorFondo === 0 ? "border-b border-black" : "border border-gray-300"} px-1 py-0.5`}
+                    style={{
+                      backgroundColor: COLOR_FONDO_HEX[colorFondo],
+                      textAlign: centrado ? "center" : "left",
+                    }}
+                  >
+                    {nombre || "Título de la sección"}
+                  </div>
+                </div>
+              )}
+
+              <label className="flex items-start gap-2 text-sm cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-gray-300 mt-0.5"
+                  checked={saltoPaginaAntes}
+                  onChange={(e) => setSaltoPaginaAntes(e.target.checked)}
+                  disabled={mutation.isPending}
+                />
+                <span>
+                  Empezar en una hoja nueva
+                  <span className="block text-xs text-muted-foreground">
+                    El PDF corta la página justo antes de esta sección. Se ignora si es
+                    lo primero del documento. Para cortar en el medio de una sección,
+                    partila en dos y ocultale el título a la segunda.
                   </span>
                 </span>
               </label>

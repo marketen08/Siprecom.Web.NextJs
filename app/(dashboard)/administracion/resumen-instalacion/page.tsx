@@ -18,7 +18,9 @@ interface ResumenInstalacion {
   proyectosTotal: number
   proyectosAbiertos: number
   proyectosPorEstado: Conteo[]
+  /** Los que hoy pueden entrar. Resta las bajas: no es un acumulado de altas. */
   usuariosTotal: number
+  usuariosDadosDeBaja: number
   usuariosActivos30Dias: number
   usuariosPorRol: Conteo[]
   /** Null salvo para SuperAdmin: son datos de la relación comercial. */
@@ -151,10 +153,20 @@ export default function ResumenInstalacionPage() {
               titulo="Usuarios activos"
               nota="con actividad en los últimos 30 días"
             />
+            {/* Los dados de baja van en la nota y no en una quinta tarjeta: el grid
+                es de cuatro y una quinta queda sola en la fila de abajo. El número
+                igual tiene que estar a la vista, porque explica por qué los
+                habilitados pueden bajar de una semana a la otra. */}
             <Dato
               valor={data.usuariosTotal}
-              titulo="Usuarios dados de alta"
-              nota="acumulado — no hay baja de usuarios"
+              titulo="Usuarios habilitados"
+              nota={
+                data.usuariosDadosDeBaja === 0
+                  ? "con acceso a la plataforma"
+                  : `con acceso — ${data.usuariosDadosDeBaja} ${
+                      data.usuariosDadosDeBaja === 1 ? "dado" : "dados"
+                    } de baja aparte`
+              }
             />
           </div>
 

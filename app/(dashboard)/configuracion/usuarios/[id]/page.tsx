@@ -1133,8 +1133,15 @@ function TabEquipos({ usuarioId, roles }: { usuarioId: string; roles?: string[] 
 
 const CLIENTE_ALL = "__all__"
 const CONTRATISTA_ALL = "__all__"
+const EQUIPO_ALL = "__all__"
 const ESTADO_ABIERTOS = "__abiertos__"
 const ESTADO_ALL = "__all__"
+
+// "Sin equipo" es una categoría real y no un dato faltante: Proyecto.EquipoId null
+// mantiene la regla vieja de planillas (grupos habilitados), así que poder aislarlos
+// sirve para ver qué falta migrar. Por eso tiene opción propia en vez de caer en
+// "Todos". El valor no puede chocar con un Id de equipo porque esos son GUIDs.
+const EQUIPO_NINGUNO = "__sin_equipo__"
 
 // "Abiertos" = todos los estados que NO son terminales (Cancelado 5, Cerrado 7).
 // Incluye Pausado por default — si un cliente quiere excluirlo, puede usar el
@@ -1163,14 +1170,27 @@ function TabProyectos({ usuarioId }: { usuarioId: string }) {
   const bulkAdd    = useBulkAssignProyectosUsuario(usuarioId)
   const bulkRemove = useBulkUnassignProyectosUsuario(usuarioId)
 
+  // Con la estructura de equipos apagada en la plataforma ningún proyecto tiene equipo,
+  // así que el filtro sería una fila muerta en el panel. Sirve de dos formas: esconde el
+  // control, y neutraliza el filtro en matchFilters, para que un valor elegido antes de
+  // apagar el flag no quede escondiendo proyectos sin que se vea por qué.
+  const hayEquipos = useFuncionalidadPlataforma(FUNCIONALIDAD.equiposAdministracion)
+
   const asignados = Array.isArray(asignadosData) ? asignadosData : []
   const asignadosIds = new Set(asignados.map((p) => p.proyectoId))
-  const proyectosAccesibles: Proyecto[] = (proyectosData as any)?.data ?? []
+  // Memoizado porque el `?? []` devolvía un array nuevo en cada render y eso invalidaba
+  // los cuatro useMemo que dependen de él (clientes, contratistas, equipos, índice por
+  // ID): recalculaban siempre y el memo no servía de nada.
+  const proyectosAccesibles: Proyecto[] = useMemo(
+    () => (proyectosData as { data?: Proyecto[] } | undefined)?.data ?? [],
+    [proyectosData],
+  )
 
   // Filtros de la columna izquierda (Disponibles) y derecha (Asignados) son
   // simétricos: comparten todos los filtros para ver el mismo scope en ambos.
   const [clienteFilter, setClienteFilter] = useState<string>(CLIENTE_ALL)
   const [contratistaFilter, setContratistaFilter] = useState<string>(CONTRATISTA_ALL)
+  const [equipoFilter, setEquipoFilter] = useState<string>(EQUIPO_ALL)
   const [estadoFilter, setEstadoFilter] = useState<string>(ESTADO_ABIERTOS)
   const [search, setSearch] = useState("")
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -1184,7 +1204,7 @@ function TabProyectos({ usuarioId }: { usuarioId: string }) {
   useEffect(() => {
     setSelectedDisp(new Set())
     setSelectedAsig(new Set())
-  }, [clienteFilter, contratistaFilter, estadoFilter, search])
+  }, [clienteFilter, contratistaFilter, equipoFilter, estadoFilter, search])
 
   // Sets de clientes/contratistas que aparecen en proyectos accesibles — así los
   // dropdowns solo ofrecen empresas con al menos un proyecto visible.
@@ -1208,6 +1228,36 @@ function TabProyectos({ usuarioId }: { usuarioId: string }) {
       .map(([id, nombre]) => ({ id, nombre }))
   }, [proyectosAccesibles])
 
+  // Equipos de administración presentes en los proyectos accesibles. Sale del mismo
+  // payload que cliente/contratista —ProyectoDTO ya trae EquipoId+EquipoNombre y el
+  // listado paginado hace Include(Equipo)—, así que el filtro es 100% del lado del
+  // cliente y no suma un request más.
+  //
+  // `hayAlgunoSinEquipo` decide si se ofrece la opción "Sin equipo": con todos los
+  // proyectos ya asignados a un equipo esa opción no filtraría nada.
+  const { equiposOptions, hayAlgunoSinEquipo } = useMemo(() => {
+    const map = new Map<string, string>()
+    let sinEquipo = false
+    for (const p of proyectosAccesibles) {
+      if (p.equipoId && p.equipoNombre) map.set(p.equipoId, p.equipoNombre)
+      else sinEquipo = true
+    }
+    return {
+      equiposOptions: Array.from(map.entries())
+        .sort((a, b) => a[1].localeCompare(b[1]))
+        .map(([id, nombre]) => ({ id, nombre })),
+      hayAlgunoSinEquipo: sinEquipo,
+    }
+  }, [proyectosAccesibles])
+
+  // El filtro se muestra sólo si la plataforma tiene equipos Y hay al menos uno en juego:
+  // un select con una sola opción ("Todos") es ruido en un panel que ya tiene tres.
+  //
+  // Con esto mismo se cierra matchFilters y el chip, así que el filtro se aplica exacto
+  // cuando el control está a la vista: nunca queda un valor viejo escondiendo proyectos
+  // sin nada en pantalla que lo explique.
+  const mostrarFiltroEquipo = hayEquipos && equiposOptions.length > 0
+
   // Índice por ID para enriquecer los asignados (que solo traen proyectoId+nombre)
   // con el clienteNombre — lo necesitamos para el filtro por cliente en Asignados.
   const proyectoIndex = useMemo(() => {
@@ -1221,6 +1271,17 @@ function TabProyectos({ usuarioId }: { usuarioId: string }) {
     const p = proyectoIndex.get(proyectoId)
     if (clienteFilter !== CLIENTE_ALL && p?.clienteId !== clienteFilter) return false
     if (contratistaFilter !== CONTRATISTA_ALL && p?.contratistaId !== contratistaFilter) return false
+    if (mostrarFiltroEquipo && equipoFilter !== EQUIPO_ALL) {
+      // Un asignado que no está en los accesibles (p == null) no tiene cómo saberse de
+      // qué equipo es, así que no entra en ningún filtro de equipo —tampoco en "Sin
+      // equipo", donde diría que no tiene cuando en realidad no se sabe.
+      if (p == null) return false
+      if (equipoFilter === EQUIPO_NINGUNO) {
+        if (p.equipoId) return false
+      } else if (p.equipoId !== equipoFilter) {
+        return false
+      }
+    }
     if (estadoFilter !== ESTADO_ALL) {
       // "Abiertos" es un conjunto; los estados individuales vienen como string
       // numérico del enum EstadoProyecto.
@@ -1239,14 +1300,14 @@ function TabProyectos({ usuarioId }: { usuarioId: string }) {
       .filter((p) => matchFilters(p.id, p.nombre))
       .sort((a, b) => a.nombre.localeCompare(b.nombre))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proyectosAccesibles, asignadosData, clienteFilter, contratistaFilter, estadoFilter, search])
+  }, [proyectosAccesibles, asignadosData, clienteFilter, contratistaFilter, equipoFilter, mostrarFiltroEquipo, estadoFilter, search])
 
   const asignadosFiltrados = useMemo(() => {
     return asignados
       .filter((p) => matchFilters(p.proyectoId, p.proyectoNombre))
       .sort((a, b) => a.proyectoNombre.localeCompare(b.proyectoNombre))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asignados, clienteFilter, contratistaFilter, estadoFilter, search])
+  }, [asignados, clienteFilter, contratistaFilter, equipoFilter, mostrarFiltroEquipo, estadoFilter, search])
 
   const toggleDisp = (id: string) => {
     setSelectedDisp((prev) => {
@@ -1294,6 +1355,16 @@ function TabProyectos({ usuarioId }: { usuarioId: string }) {
       onRemove: () => setContratistaFilter(CONTRATISTA_ALL),
     })
   }
+  if (mostrarFiltroEquipo && equipoFilter !== EQUIPO_ALL) {
+    activeFilters.push({
+      id: "equipo",
+      label:
+        equipoFilter === EQUIPO_NINGUNO
+          ? "Equipo: sin equipo"
+          : `Equipo: ${equiposOptions.find((e) => e.id === equipoFilter)?.nombre ?? "—"}`,
+      onRemove: () => setEquipoFilter(EQUIPO_ALL),
+    })
+  }
   if (estadoFilter !== ESTADO_ABIERTOS) {
     activeFilters.push({
       id: "estado",
@@ -1305,6 +1376,7 @@ function TabProyectos({ usuarioId }: { usuarioId: string }) {
   function handleClearFiltros() {
     setClienteFilter(CLIENTE_ALL)
     setContratistaFilter(CONTRATISTA_ALL)
+    setEquipoFilter(EQUIPO_ALL)
     setEstadoFilter(ESTADO_ABIERTOS)
   }
 
@@ -1380,6 +1452,31 @@ function TabProyectos({ usuarioId }: { usuarioId: string }) {
             </SelectContent>
           </UiSelect>
         </FilterField>
+
+        {mostrarFiltroEquipo && (
+          <FilterField label="Equipo de administración">
+            <UiSelect value={equipoFilter} onValueChange={(v) => setEquipoFilter(v ?? EQUIPO_ALL)}>
+              <SelectTrigger className="w-full">
+                <SelectValue>
+                  {equipoFilter === EQUIPO_ALL
+                    ? "Todos los equipos"
+                    : equipoFilter === EQUIPO_NINGUNO
+                      ? "Sin equipo"
+                      : equiposOptions.find((e) => e.id === equipoFilter)?.nombre ?? "—"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={EQUIPO_ALL}>Todos los equipos</SelectItem>
+                {equiposOptions.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>
+                ))}
+                {hayAlgunoSinEquipo && (
+                  <SelectItem value={EQUIPO_NINGUNO}>Sin equipo</SelectItem>
+                )}
+              </SelectContent>
+            </UiSelect>
+          </FilterField>
+        )}
 
         <FilterField label="Estado del proyecto">
           <UiSelect value={estadoFilter} onValueChange={(v) => setEstadoFilter(v ?? ESTADO_ABIERTOS)}>
