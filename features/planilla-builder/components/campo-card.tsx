@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { ArrowDown, ArrowUp, Trash2, ChevronDown, ChevronUp, Plus, X } from "lucide-react"
 
 import type { PlanillaCampoDetalle, CampoTipoDato, CampoListaRenderMode, PlanillaSeccion, AlineacionTexto, TamanoTexto, ColorFondo } from "@/features/planillas/types"
-import { CAMPO_TIPO_DATO, CAMPO_LISTA_RENDER_MODE_LABEL, CAMPO_LISTA_RENDER_MODE_OPCIONES, CAMPO_TAMANO_OPCIONES, ALINEACION_TEXTO_LABEL, TAMANO_TEXTO_LABEL, TAMANO_TEXTO_CLASS, COLOR_FONDO_LABEL, COLOR_FONDO_HEX } from "@/features/planillas/types"
+import { CAMPO_TIPO_DATO, CAMPO_LISTA_RENDER_MODE_LABEL, CAMPO_LISTA_RENDER_MODE_OPCIONES, CAMPO_TAMANO_OPCIONES, ALINEACION_TEXTO_LABEL, TAMANO_TEXTO_LABEL, TAMANO_TEXTO_ORDEN, TAMANO_TEXTO_CLASS, COLOR_FONDO_LABEL, COLOR_FONDO_HEX } from "@/features/planillas/types"
 import { useRemoveCampo } from "@/features/planillas/api/use-remove-campo"
 import { useUpdateCampo } from "@/features/planillas/api/use-update-campo"
 import {
@@ -1084,8 +1084,10 @@ export function CampoCard({ campo, planillaId, secciones, allCampos, previousCam
                     onChange={(e) => updateLabelStyle({ tamanoTexto: Number(e.target.value) as TamanoTexto })}
                     disabled={updateMutation.isPending}
                   >
-                    {Object.entries(TAMANO_TEXTO_LABEL).map(([k, v]) => (
-                      <option key={k} value={k}>{v}</option>
+                    {/* Por TAMANO_TEXTO_ORDEN y no por el Record: el enum numera por
+                        antigüedad, así que Pequeño (3) saldría después de Título. */}
+                    {TAMANO_TEXTO_ORDEN.map((t) => (
+                      <option key={t} value={t}>{TAMANO_TEXTO_LABEL[t]}</option>
                     ))}
                   </select>
                 </div>
