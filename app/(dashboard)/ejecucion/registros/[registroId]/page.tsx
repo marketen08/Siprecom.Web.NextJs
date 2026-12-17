@@ -58,8 +58,8 @@ import { useCanWrite } from "@/lib/use-roles"
 
 import type { RegistroValorInput, RegistroDetalle, RegistroFirmaSlot } from "@/features/registros/types"
 import type { ElementoTarea } from "@/features/elementos-tareas/types"
-import type { PlanillaCampoDetalle, TamanoTexto } from "@/features/planillas/types"
-import { TAMANO_TEXTO_CLASS } from "@/features/planillas/types"
+import type { PlanillaCampoDetalle, TamanoTexto, ColorFondo } from "@/features/planillas/types"
+import { TAMANO_TEXTO_CLASS, COLOR_FONDO_HEX } from "@/features/planillas/types"
 
 // Hook local: la lista por elemento ya existe pero no hay uno por ID; lo inlineamos acá.
 function useGetElementoTarea(id: string | null) {
@@ -1532,6 +1532,34 @@ function CampoInput({
       // como en el resto de los tipos.
       if (campo.campoMostrarComoMarca) {
         const marcado = value === "true"
+        // El lado de la casilla acompaña al del PDF (campoMarcaDerecha): el diseñador
+        // muestra `Etiqueta ☐` y la carga tiene que verse igual, o quien completa no
+        // reconoce el bloque contra la hoja impresa. El <label> envuelve las dos
+        // partes en los dos órdenes, así que el área clickeable no cambia.
+        const casilla = (
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 accent-blue-600"
+            checked={marcado}
+            disabled={readOnly}
+            onChange={(e) => !readOnly && onChange(e.target.checked ? "true" : "")}
+          />
+        )
+        const textoEtiqueta = (
+          <span className="flex flex-1 flex-col gap-0.5">
+            <span
+              className={`text-sm ${marcado ? "font-medium text-blue-900" : "text-gray-700"}`}
+            >
+              {campo.campoEtiqueta}
+              {campo.esObligatorio && <span className="text-red-500"> *</span>}
+            </span>
+            {campo.campoEtiquetaAlt && (
+              <span className="text-xs italic text-muted-foreground">
+                {campo.campoEtiquetaAlt}
+              </span>
+            )}
+          </span>
+        )
         return (
           <div id={`campo-${campo.id}`} className="space-y-1">
             <label
@@ -1541,26 +1569,17 @@ function CampoInput({
                 hasError ? "border-red-500" : ""
               }`}
             >
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 accent-blue-600"
-                checked={marcado}
-                disabled={readOnly}
-                onChange={(e) => !readOnly && onChange(e.target.checked ? "true" : "")}
-              />
-              <span className="flex flex-col gap-0.5">
-                <span
-                  className={`text-sm ${marcado ? "font-medium text-blue-900" : "text-gray-700"}`}
-                >
-                  {campo.campoEtiqueta}
-                  {campo.esObligatorio && <span className="text-red-500"> *</span>}
-                </span>
-                {campo.campoEtiquetaAlt && (
-                  <span className="text-xs italic text-muted-foreground">
-                    {campo.campoEtiquetaAlt}
-                  </span>
-                )}
-              </span>
+              {campo.campoMarcaDerecha ? (
+                <>
+                  {textoEtiqueta}
+                  {casilla}
+                </>
+              ) : (
+                <>
+                  {casilla}
+                  {textoEtiqueta}
+                </>
+              )}
             </label>
             {hasError && (
               <p className="text-xs text-red-500">Este campo es obligatorio.</p>
@@ -1693,8 +1712,12 @@ function CampoInput({
       return (
         <div
           id={`campo-${campo.id}`}
-          className={`${TAMANO_TEXTO_CLASS[(campo.campoTamanoTexto ?? 0) as TamanoTexto]} ${campo.campoSinPadding ? "" : "px-2 py-1.5"} ${campo.campoSinMargen ? "-my-2.5" : ""} ${campo.campoFondoGris ? "bg-gray-100" : ""} ${campo.campoConBorde ? "border border-gray-300 rounded" : ""} ${campo.campoNegrita ? "font-bold" : ""}`}
-          style={{ textAlign: campo.campoAlineacion === 1 ? "center" : campo.campoAlineacion === 2 ? "right" : "left" }}
+          className={`${TAMANO_TEXTO_CLASS[(campo.campoTamanoTexto ?? 0) as TamanoTexto]} ${campo.campoSinPadding ? "" : "px-2 py-1.5"} ${campo.campoSinMargen ? "-my-2.5" : ""} ${campo.campoConBorde ? "border border-gray-300 rounded" : ""} ${campo.campoNegrita ? "font-bold" : ""} ${campo.campoItalica ? "italic" : ""}`}
+          style={{
+            textAlign: campo.campoAlineacion === 1 ? "center" : campo.campoAlineacion === 2 ? "right" : "left",
+            // Hex y no clase de Tailwind: el mismo color que imprime el PDF.
+            backgroundColor: COLOR_FONDO_HEX[(campo.campoColorFondo ?? 0) as ColorFondo],
+          }}
         >
           {campo.campoEtiqueta}
         </div>
@@ -1730,12 +1753,13 @@ function CampoInput({
           id={`campo-${campo.id}`}
           className={`${TAMANO_TEXTO_CLASS[(campo.campoTamanoTexto ?? 0) as TamanoTexto]} whitespace-pre-line ${campo.campoSinPadding ? "" : "px-3 py-2"} ${
             campo.campoSinMargen ? "-my-2.5" : ""
-          } ${campo.campoFondoGris ? "bg-gray-100" : ""} ${
+          } ${
             campo.campoConBorde ? "border border-gray-300 rounded" : ""
-          } ${campo.campoNegrita ? "font-bold" : ""}`}
+          } ${campo.campoNegrita ? "font-bold" : ""} ${campo.campoItalica ? "italic" : ""}`}
           style={{
             textAlign:
               campo.campoAlineacion === 1 ? "center" : campo.campoAlineacion === 2 ? "right" : "left",
+            backgroundColor: COLOR_FONDO_HEX[(campo.campoColorFondo ?? 0) as ColorFondo],
           }}
         >
           {campo.campoTextoLargo ?? ""}
