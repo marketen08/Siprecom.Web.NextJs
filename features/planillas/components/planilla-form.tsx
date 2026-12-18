@@ -124,6 +124,18 @@ export function PlanillaForm({
     && (opcionesEquipo.length > 1 || !!misEquipos?.puedeElegirGlobales)
 
   /**
+   * Editando, mover la planilla de equipo lo hace un AdminGlobal: lo valida
+   * `AsignarEquipoAsync` contra el bypass global, que es el mismo permiso que informa
+   * `puedeElegirGlobales`. Para el resto el selector queda visible pero bloqueado, con el
+   * motivo al pie — ocultarlo dejaría la pantalla sin decir de quién es la planilla, y
+   * dejarlo editable prometía un cambio que el backend rechaza.
+   *
+   * En el alta no aplica: ahí cualquiera elige entre SUS equipos dónde nace.
+   */
+  const esEdicion = !!defaultValues?.id
+  const equipoBloqueado = esEdicion && !misEquipos?.puedeElegirGlobales
+
+  /**
    * Dueño efectivo de la planilla, para mostrarlo siempre arriba.
    *
    * Espeja a `ResolverEquipoParaNuevaAsync` del backend y no se puede simplificar a
@@ -335,7 +347,7 @@ export function PlanillaForm({
                         <Select
                           value={valor}
                           onValueChange={(v) => field.onChange(v === EQUIPO_GLOBAL ? null : v)}
-                          disabled={isPending}
+                          disabled={isPending || equipoBloqueado}
                         >
                           <FormControl>
                             <SelectTrigger>
@@ -356,6 +368,7 @@ export function PlanillaForm({
                         <p className="mt-1 text-[11px] text-muted-foreground">
                           Quién administra esta planilla. Las globales las administra un
                           AdminGlobal y las ven todos los proyectos.
+                          {equipoBloqueado && " Moverla a otro equipo, o pasarla a global, lo hace un AdminGlobal."}
                         </p>
                         <FormMessage />
                       </FormItem>

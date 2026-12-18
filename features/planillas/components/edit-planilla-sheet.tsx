@@ -3,6 +3,7 @@
 import { useOpenPlanilla } from "../hooks/use-open-planilla"
 import { useGetPlanilla } from "../api/use-get-planilla"
 import { useUpdatePlanilla } from "../api/use-update-planilla"
+import { useAsignarEquipoPlanilla } from "@/features/equipos/api/use-equipos"
 import { PlanillaForm } from "./planilla-form"
 import { PlanillaColecciones } from "./planilla-colecciones"
 import { PlanillaRevision } from "./planilla-revision"
@@ -26,9 +27,31 @@ export function EditPlanillaSheet() {
   const { data: planillaResult, isLoading } = useGetPlanilla(id)
   const planilla = (planillaResult as any)?.data ?? planillaResult
   const mutation = useUpdatePlanilla()
+  const mover = useAsignarEquipoPlanilla()
   const hayColecciones = useFuncionalidadPlataforma(FUNCIONALIDAD.coleccionesPlanillas)
 
-  const onSubmit = (values: PlanillaFormValues) => {
+  /**
+   * Guardar son hasta DOS llamadas, porque el equipo dueño no viaja en el update.
+   *
+   * `PlanillaUpdateDTO` no tiene `EquipoId` y el mapeo lo ignora explícitamente: así un
+   * body armado a mano no puede mudar una planilla a un equipo ajeno de paso, mientras
+   * edita el nombre. Mover de equipo tiene endpoint propio (`PUT /planillas/{id}/equipo`,
+   * solo AdminGlobal), y hasta acá nadie lo llamaba — de ahí que el selector pareciera
+   * guardar y la planilla siguiera en su equipo de siempre.
+   *
+   * El movimiento va PRIMERO para que un rechazo deje todo como estaba en vez de guardar
+   * la mitad. Si el que falla es el update de atrás, reintentar es inofensivo: el equipo
+   * ya coincide y la primera llamada se saltea sola.
+   */
+  const onSubmit = async (values: PlanillaFormValues) => {
+    const destino = values.equipoId ?? null
+    if (destino !== (planilla?.equipoId ?? null)) {
+      try {
+        await mover.mutateAsync({ planillaId: id!, equipoId: destino })
+      } catch {
+        return // el banner de abajo muestra el motivo
+      }
+    }
     mutation.mutate({ ...values, id: id! }, { onSuccess: close })
   }
 
@@ -52,7 +75,7 @@ export function EditPlanillaSheet() {
               <PlanillaForm
                 defaultValues={planilla}
                 onSubmit={onSubmit}
-                isPending={mutation.isPending}
+                isPending={mutation.isPending || mover.isPending}
                 onCancel={close}
                 serverErrors={(mutation.error as ApiError | null)?.body?.errors}
                 opcionesAvanzadas={
@@ -61,9 +84,11 @@ export function EditPlanillaSheet() {
                     : undefined
                 }
               />
-              {mutation.isError && (
+              {(mutation.isError || mover.isError) && (
                 <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 whitespace-pre-line">
-                  {(mutation.error as Error)?.message ?? "Error al guardar la planilla."}
+                  {(mover.error as Error)?.message
+                    ?? (mutation.error as Error)?.message
+                    ?? "Error al guardar la planilla."}
                 </div>
               )}
             </>
