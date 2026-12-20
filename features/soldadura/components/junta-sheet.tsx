@@ -3,14 +3,18 @@
 import { useEffect, useMemo, useState } from "react"
 import { AlertTriangle, CheckCircle2, Plus, X, XCircle } from "lucide-react"
 
-import { clases as apiClases, soldadores as apiSoldadores, useResolverMatriz, wps as apiWps } from "@/features/soldadura/api/use-soldadura"
-import { lotes as apiLotes, piezas as apiPiezas, useCreateJunta, useUpdateJunta, useValidarSoldador } from "@/features/soldadura/api/use-juntas"
-import { EstadoWps, soloFecha, type ResultadoMatriz } from "@/features/soldadura/types"
+import { clases as apiClases, soldadores as apiSoldadores, useCatalogos, useResolverMatriz, wps as apiWps } from "@/features/soldadura/api/use-soldadura"
 import {
-  EstadoLote, PASADA_LABEL, PasadaJunta, ResultadoHabilitacion, TIPO_PIEZA_LABEL, UbicacionJunta,
+  camposAdicionales as apiCampos, isometricos as apiIsometricos, lotes as apiLotes, piezas as apiPiezas, spools as apiSpools, testpacks as apiTestpacks,
+  useCreateJunta, useUpdateJunta, useValidarSoldador,
+} from "@/features/soldadura/api/use-juntas"
+import { Catalogo, EstadoWps, soloFecha, type CatalogoItem, type ResultadoMatriz } from "@/features/soldadura/types"
+import {
+  EntidadCampo, EstadoLote, ORIGEN_JUNTA_LABEL, OrigenJunta, PASADA_LABEL, PasadaJunta, ResultadoHabilitacion, TIPO_PIEZA_LABEL,
   type Habilitacion, type Junta, type Linea,
 } from "@/features/soldadura/types-juntas"
 import { CLASE_SELECT, Campo, ErrorTexto, numero, opcional, texto } from "@/features/soldadura/components/comunes"
+import { CamposAdicionalesForm } from "@/features/soldadura/components/campos-adicionales"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -28,17 +32,21 @@ interface FilaSoldador {
 
 interface Form {
   id?: string
-  lineaId: string
-  hoja: string
+  /** Identificación ya asignada, al editar. */
+  identificacion?: string
+  isometricoId: string
+  /** Vacío al crear = el siguiente libre de la hoja. */
   numero: string
-  isometrico: string
-  revisionIsometrico: string
+  origen: OrigenJunta
   tipoJunta: string
+  subtipo: string
+  lugar: string
+  spoolId: string
+  testPackId: string
   diametro: string
   schedule: string
   espesor: string
   material: string
-  ubicacion: UbicacionJunta
   progresiva: string
   claseId: string
   wpsId: string
@@ -48,31 +56,32 @@ interface Form {
   observaciones: string
   loteIds: string[]
   soldadores: FilaSoldador[]
+  datos: Record<string, string>
 }
 
 let siguienteClave = 1
 
-/** Estado inicial del formulario: vacío para una línea, o el de una junta existente. */
-export function formDeJunta(linea: Linea, j?: Junta): Form {
+/** Estado inicial del formulario: vacío para una hoja de la línea, o el de una junta existente. */
+export function formDeJunta(linea: Linea, j?: Junta, hojaId?: string): Form {
   return j ? {
-    id: j.id, lineaId: j.lineaId, hoja: j.hoja ?? "", numero: j.numero, isometrico: j.isometrico ?? "",
-    revisionIsometrico: j.revisionIsometrico ?? "", tipoJunta: j.tipoJunta ?? "", diametro: texto(j.diametro),
-    schedule: j.schedule ?? "", espesor: texto(j.espesor), material: j.material ?? "", ubicacion: j.ubicacion,
+    id: j.id, identificacion: j.identificacion, isometricoId: j.isometricoId, numero: String(j.numero), origen: j.origen,
+    tipoJunta: j.tipoJunta ?? "", subtipo: j.subtipo ?? "", lugar: j.lugar ?? "", spoolId: j.spoolId ?? "", testPackId: j.testPackId ?? "",
+    diametro: texto(j.diametro), schedule: j.schedule ?? "", espesor: texto(j.espesor), material: j.material ?? "",
     progresiva: j.progresiva ?? "",
     // Si la junta tiene la clase de su línea, se muestra "de la línea": así un cambio
     // de clase en la línea no queda pisado por una copia.
     claseId: j.claseId && j.claseId !== linea.claseId ? j.claseId : "",
     wpsId: j.origenWps === 2 ? (j.wpsId ?? "") : "",
     piezaAId: j.piezaAId ?? "", piezaBId: j.piezaBId ?? "", fechaSoldadura: soloFecha(j.fechaSoldadura),
-    observaciones: j.observaciones ?? "", loteIds: j.lotes.map((l) => l.id),
+    observaciones: j.observaciones ?? "", loteIds: j.lotes.map((l) => l.id), datos: { ...j.datosAdicionales },
     soldadores: j.soldadores.map((s) => ({
       clave: siguienteClave++, soldadorProyectoId: s.soldadorProyectoId, pasada: s.pasada, proceso: "",
       forzar: s.forzar, motivoForzado: s.motivoForzado ?? "", validacion: null,
     })),
   } : {
-    lineaId: linea.id, hoja: "", numero: "", isometrico: "", revisionIsometrico: "", tipoJunta: "BW", diametro: "",
-    schedule: "", espesor: "", material: "", ubicacion: UbicacionJunta.Obra, progresiva: "", claseId: "", wpsId: "",
-    piezaAId: "", piezaBId: "", fechaSoldadura: "", observaciones: "", loteIds: [], soldadores: [],
+    isometricoId: hojaId ?? "", numero: "", origen: OrigenJunta.Nueva, tipoJunta: "", subtipo: "", lugar: "", spoolId: "", testPackId: "",
+    diametro: "", schedule: "", espesor: "", material: "", progresiva: "", claseId: "", wpsId: "",
+    piezaAId: "", piezaBId: "", fechaSoldadura: "", observaciones: "", loteIds: [], soldadores: [], datos: {},
   }
 }
 
@@ -92,6 +101,11 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
   const piezas = apiPiezas.useList()
   const lotes = apiLotes.useList()
   const soldadores = apiSoldadores.useList()
+  const catalogos = useCatalogos()
+  const hojas = apiIsometricos.useList()
+  const spools = apiSpools.useList()
+  const testpacks = apiTestpacks.useList()
+  const campos = apiCampos.useList()
   const crear = useCreateJunta()
   const actualizar = useUpdateJunta()
   const resolver = useResolverMatriz()
@@ -143,6 +157,14 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
   const lotesUsables = (lotes.data ?? []).filter((l) => l.estado === EstadoLote.Liberado || form?.loteIds.includes(l.id))
   const wpsElegibles = (wps.data ?? []).filter((w) => w.estado !== EstadoWps.Obsoleto || w.id === form?.wpsId)
 
+  const items = catalogos.data?.items ?? []
+  const de = (c: Catalogo) => items.filter((i) => i.catalogo === c)
+  const hojasDeLinea = (hojas.data ?? []).filter((h) => h.lineaId === linea.id)
+  const hoja = hojasDeLinea.find((h) => h.id === form?.isometricoId)
+  const tipoElegido = de(Catalogo.TipoSoldadura).find((t) => t.codigo === form?.tipoJunta)
+  const subtipos = de(Catalogo.SubtipoSoldadura).filter((s) => tipoElegido && s.padreId === tipoElegido.id)
+  const spoolsDeHoja = (spools.data ?? []).filter((s) => s.isometricoId === form?.isometricoId)
+
   if (!form) return null
 
   function setSoldador(clave: number, cambios: Partial<FilaSoldador>) {
@@ -153,17 +175,18 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
     if (!form) return
     setError(null)
     const payload = {
-      lineaId: form.lineaId,
-      hoja: opcional(form.hoja),
-      numero: form.numero.trim(),
-      isometrico: opcional(form.isometrico),
-      revisionIsometrico: opcional(form.revisionIsometrico),
+      isometricoId: form.isometricoId,
+      numero: numero(form.numero),
+      origen: form.origen,
       tipoJunta: opcional(form.tipoJunta),
+      subtipo: opcional(form.subtipo),
+      lugar: opcional(form.lugar),
+      spoolId: form.spoolId || null,
+      testPackId: form.testPackId || null,
       diametro: numero(form.diametro),
       schedule: opcional(form.schedule),
       espesor: numero(form.espesor),
       material: opcional(form.material),
-      ubicacion: form.ubicacion,
       progresiva: opcional(form.progresiva),
       claseId: form.claseId || null,
       wpsId: form.wpsId || null,
@@ -172,6 +195,7 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
       fechaSoldadura: form.fechaSoldadura || null,
       observaciones: opcional(form.observaciones),
       loteIds: form.loteIds,
+      datosAdicionales: form.datos,
       soldadores: form.soldadores.filter((s) => s.soldadorProyectoId).map((s) => ({
         soldadorProyectoId: s.soldadorProyectoId, pasada: s.pasada, proceso: opcional(s.proceso),
         forzar: s.forzar, motivoForzado: opcional(s.motivoForzado),
@@ -194,7 +218,9 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
         <SheetHeader>
           <SheetTitle>{form.id ? "Editar junta" : "Nueva junta"} · {linea.codigo}</SheetTitle>
           <SheetDescription>
-            Identificación: <strong className="font-mono">{linea.codigo}{form.hoja.trim() ? `-H${form.hoja.trim().toUpperCase()}` : ""}-{form.numero.trim().toUpperCase().replace(/[\s-]/g, "") || "?"}</strong>.
+            {form.identificacion
+              ? <>Junta <strong className="font-mono">{form.identificacion}</strong>: la hoja y el número no cambian. </>
+              : <>Va a ser <strong className="font-mono">{hoja ? (numero(form.numero) ? `${hoja.codigo}-${String(numero(form.numero)).padStart(3, "0")}` : hoja.proximaJunta ?? "(hoja llena)") : "?"}</strong>. </>}
             El WPS lo da la matriz si no elegís otro; cada soldador se valida a la fecha de soldadura.
           </SheetDescription>
         </SheetHeader>
@@ -202,29 +228,60 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
         <div className="mt-6 px-4 pb-6 space-y-5">
           {/* ── Identificación y datos de la junta ─────────────────────── */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Campo label="Hoja"><Input value={form.hoja} onChange={(e) => setForm({ ...form, hoja: e.target.value })} /></Campo>
-            <Campo label="Junta N°"><Input value={form.numero} onChange={(e) => setForm({ ...form, numero: e.target.value })} className="font-mono" placeholder="12" /></Campo>
-            <Campo label="Isométrico"><Input value={form.isometrico} onChange={(e) => setForm({ ...form, isometrico: e.target.value })} placeholder={linea.isometrico ?? ""} /></Campo>
-            <Campo label="Rev. iso"><Input value={form.revisionIsometrico} onChange={(e) => setForm({ ...form, revisionIsometrico: e.target.value })} /></Campo>
-            <Campo label="Tipo">
-              <select value={form.tipoJunta} onChange={(e) => setForm({ ...form, tipoJunta: e.target.value })} className={CLASE_SELECT}>
+            <Campo label="Hoja" ayuda={hojasDeLinea.length === 0 ? "La línea no tiene hojas: cargalas en Isométricos." : undefined}>
+              <select value={form.isometricoId} disabled={!!form.id} className={CLASE_SELECT}
+                onChange={(e) => setForm({ ...form, isometricoId: e.target.value, spoolId: "" })}>
+                <option value="">Elegí…</option>
+                {hojasDeLinea.map((h) => <option key={h.id} value={h.id}>{h.codigo}{h.revision ? ` rev. ${h.revision}` : ""}</option>)}
+              </select>
+            </Campo>
+            <Campo label="Junta N°" ayuda={form.id ? undefined : "Vacío: la siguiente libre."}>
+              <Input value={form.numero} disabled={!!form.id} onChange={(e) => setForm({ ...form, numero: e.target.value.replace(/\D/g, "") })}
+                className="font-mono" inputMode="numeric" placeholder={hoja?.proximaJunta?.slice(5) ?? ""} />
+            </Campo>
+            <Campo label="Origen">
+              <select value={form.origen} onChange={(e) => setForm({ ...form, origen: Number(e.target.value) as OrigenJunta })} className={CLASE_SELECT}>
+                {Object.entries(ORIGEN_JUNTA_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </Campo>
+            <Campo label="Spool">
+              <select value={form.spoolId} onChange={(e) => setForm({ ...form, spoolId: e.target.value })} className={CLASE_SELECT} disabled={!form.isometricoId}>
                 <option value="">—</option>
-                {["BW", "FW", "SW"].map((t) => <option key={t} value={t}>{t}</option>)}
+                {spoolsDeHoja.map((s) => <option key={s.id} value={s.id}>{s.codigo}</option>)}
               </select>
             </Campo>
-            <Campo label="Ø (pulg)"><Input inputMode="decimal" value={form.diametro} onChange={(e) => setForm({ ...form, diametro: e.target.value })} /></Campo>
-            <Campo label="Schedule"><Input value={form.schedule} onChange={(e) => setForm({ ...form, schedule: e.target.value })} /></Campo>
+            <Campo label="Tipo">
+              <SelectCatalogo items={de(Catalogo.TipoSoldadura)} value={form.tipoJunta} onChange={(v) => setForm({ ...form, tipoJunta: v, subtipo: "" })} />
+            </Campo>
+            <Campo label="Subtipo">
+              <SelectCatalogo items={subtipos} value={form.subtipo} onChange={(v) => setForm({ ...form, subtipo: v })}
+                libre={de(Catalogo.SubtipoSoldadura).length === 0} deshabilitado={de(Catalogo.SubtipoSoldadura).length > 0 && subtipos.length === 0} />
+            </Campo>
+            <Campo label="Lugar">
+              <SelectCatalogo items={de(Catalogo.Lugar)} value={form.lugar} onChange={(v) => setForm({ ...form, lugar: v })} />
+            </Campo>
+            <Campo label="TestPack">
+              <select value={form.testPackId} onChange={(e) => setForm({ ...form, testPackId: e.target.value })} className={CLASE_SELECT}>
+                <option value="">—</option>
+                {(testpacks.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.codigo}</option>)}
+              </select>
+            </Campo>
+            <Campo label="Ø (pulg)">
+              {de(Catalogo.Diametro).length > 0 ? (
+                <select value={form.diametro} onChange={(e) => setForm({ ...form, diametro: e.target.value })} className={CLASE_SELECT}>
+                  <option value="">—</option>
+                  {de(Catalogo.Diametro).map((d) => <option key={d.id} value={texto(d.valor)}>{d.codigo}</option>)}
+                </select>
+              ) : <Input inputMode="decimal" value={form.diametro} onChange={(e) => setForm({ ...form, diametro: e.target.value })} />}
+            </Campo>
+            <Campo label="SCH">
+              <SelectCatalogo items={de(Catalogo.Schedule)} value={form.schedule} onChange={(v) => setForm({ ...form, schedule: v })} />
+            </Campo>
             <Campo label="Espesor (mm)"><Input inputMode="decimal" value={form.espesor} onChange={(e) => setForm({ ...form, espesor: e.target.value })} /></Campo>
-            <Campo label="Ubicación">
-              <select value={form.ubicacion} onChange={(e) => setForm({ ...form, ubicacion: Number(e.target.value) as UbicacionJunta })} className={CLASE_SELECT}>
-                <option value={UbicacionJunta.Prefabricado}>Prefabricado (P)</option>
-                <option value={UbicacionJunta.Obra}>Obra (O)</option>
-              </select>
+            <Campo label="Material" ayuda={!form.material && materialEfectivo ? `Vacío: se usa el de la pieza A (${materialEfectivo}).` : undefined}>
+              <SelectCatalogo items={de(Catalogo.Material)} value={form.material} onChange={(v) => setForm({ ...form, material: v })} />
             </Campo>
-            <Campo label="Material" className="col-span-2" ayuda={!form.material && materialEfectivo ? `Vacío: se usa el de la pieza A (${materialEfectivo}).` : undefined}>
-              <Input value={form.material} onChange={(e) => setForm({ ...form, material: e.target.value })} />
-            </Campo>
-            <Campo label="Progresiva (ductos)"><Input value={form.progresiva} onChange={(e) => setForm({ ...form, progresiva: e.target.value })} /></Campo>
+            <Campo label="Progresiva (ductos)" className="col-span-2"><Input value={form.progresiva} onChange={(e) => setForm({ ...form, progresiva: e.target.value })} /></Campo>
           </div>
 
           {/* ── Clase y WPS ────────────────────────────────────────────── */}
@@ -329,11 +386,13 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
             )}
           </div>
 
+          <CamposAdicionalesForm campos={campos.data ?? []} entidad={EntidadCampo.Junta} valores={form.datos} onChange={(datos) => setForm({ ...form, datos })} />
+
           <Campo label="Observaciones"><Input value={form.observaciones} onChange={(e) => setForm({ ...form, observaciones: e.target.value })} /></Campo>
 
           <ErrorTexto error={error} />
           <div className="flex gap-2 pt-2 max-w-md">
-            <Button className="flex-1" onClick={guardar} disabled={!form.numero.trim() || guardando || bloqueado}
+            <Button className="flex-1" onClick={guardar} disabled={!form.isometricoId || guardando || bloqueado}
               title={bloqueado ? "Hay un soldador no habilitado: quitalo o marcá 'Guardar igual' con el motivo." : undefined}>
               {guardando ? "Guardando..." : "Guardar"}
             </Button>
@@ -342,6 +401,23 @@ export function JuntaSheet({ linea, inicial, onCerrar }: { linea: Linea; inicial
         </div>
       </SheetContent>
     </Sheet>
+  )
+}
+
+/**
+ * Una "columna naranja": solo admite valores de su catálogo. Si el catálogo está vacío
+ * (proyecto que todavía no lo cargó), se escribe libre, igual que acepta el backend.
+ */
+function SelectCatalogo({ items, value, onChange, libre, deshabilitado }: {
+  items: CatalogoItem[]; value: string; onChange: (v: string) => void; libre?: boolean; deshabilitado?: boolean
+}) {
+  if (libre ?? items.length === 0) return <Input value={value} onChange={(e) => onChange(e.target.value)} />
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={CLASE_SELECT} disabled={deshabilitado}>
+      <option value="">—</option>
+      {items.map((i) => <option key={i.id} value={i.codigo} title={i.descripcion ?? undefined}>{i.codigo}{i.descripcion ? ` — ${i.descripcion}` : ""}</option>)}
+      {value && !items.some((i) => i.codigo === value) && <option value={value}>{value} (fuera de catálogo)</option>}
+    </select>
   )
 }
 
