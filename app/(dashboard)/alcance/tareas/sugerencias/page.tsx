@@ -11,6 +11,7 @@ import {
   Info,
   Loader2,
   PenLine,
+  X,
 } from "lucide-react"
 
 import {
@@ -24,6 +25,16 @@ import { Button } from "@/components/ui/button"
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from "@/components/ui/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+
+/** Valor del select cuando no se filtra por proyecto. */
+const TODOS = "todos"
 
 /**
  * Sugerencias de tareas desde otras obras del mismo equipo de administración.
@@ -46,18 +57,78 @@ export default function SugerenciasTareasPage() {
   const [resultado, setResultado] = useState<string | null>(null)
   const [motivos, setMotivos] = useState<string[]>([])
 
+  // Filtros de la vista. No viajan al servidor: la lista ya vino entera y filtrar en el
+  // cliente evita un round-trip por cada cambio de criterio.
+  const [proyectoFiltro, setProyectoFiltro] = useState<string>(TODOS)
+  const [soloElegidas, setSoloElegidas] = useState(false)
+
   const error = importarMut.error instanceof Error ? importarMut.error.message : null
 
   const totalElegidas = elegidas.size
 
-  // Ids por grupo, para los atajos de "todas las de este tipo".
+  // Después de traer tareas, el proyecto elegido puede quedarse sin nada que aportar y salir
+  // del selector. En ese caso el filtro se da por vencido acá, en el render, en vez de
+  // corregir el estado desde un efecto.
+  const proyectoVigente =
+    proyectoFiltro !== TODOS &&
+    preview &&
+    !preview.proyectosFuente.some((p) => p.id === proyectoFiltro)
+      ? TODOS
+      : proyectoFiltro
+
+  const hayFiltro = proyectoVigente !== TODOS || soloElegidas
+
+  // Grupos después de los filtros. Un grupo que se queda sin tareas desaparece: una tarjeta de
+  // tipo vacía sólo haría ruido.
+  const gruposVisibles = useMemo(() => {
+    const grupos = preview?.grupos ?? []
+    if (!hayFiltro) return grupos
+    return grupos
+      .map((g) => ({
+        ...g,
+        tareas: g.tareas.filter(
+          (t) =>
+            (proyectoVigente === TODOS || t.proyectoIds.includes(proyectoVigente)) &&
+            (!soloElegidas || elegidas.has(t.tareaId)),
+        ),
+      }))
+      .filter((g) => g.tareas.length > 0)
+  }, [preview, hayFiltro, proyectoVigente, soloElegidas, elegidas])
+
+  const visiblesTotal = useMemo(
+    () => gruposVisibles.reduce((n, g) => n + g.tareas.length, 0),
+    [gruposVisibles],
+  )
+
+  /** Sugerencias por tipo SIN filtrar, para poder mostrar "3 de 7" en el encabezado. */
+  const totalPorGrupo = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const g of preview?.grupos ?? []) m.set(g.elementoTipoId, g.tareas.length)
+    return m
+  }, [preview])
+
+  // Elegidas que el filtro dejó fuera de la vista. Importan porque el botón trae TODAS las
+  // elegidas, no sólo las que se están viendo.
+  const elegidasOcultas = useMemo(() => {
+    if (!hayFiltro || totalElegidas === 0) return 0
+    const visibles = new Set(gruposVisibles.flatMap((g) => g.tareas.map((t) => t.tareaId)))
+    return [...elegidas].filter((id) => !visibles.has(id)).length
+  }, [hayFiltro, totalElegidas, gruposVisibles, elegidas])
+
+  // Ids por grupo, para los atajos de "todas las de este tipo". Sobre lo visible: con un
+  // filtro puesto, "Elegir todas" tiene que elegir lo que se está viendo y nada más.
   const idsPorGrupo = useMemo(() => {
     const m = new Map<string, string[]>()
-    for (const g of preview?.grupos ?? []) {
+    for (const g of gruposVisibles) {
       m.set(g.elementoTipoId, g.tareas.map((t) => t.tareaId))
     }
     return m
-  }, [preview])
+  }, [gruposVisibles])
+
+  function limpiarFiltros() {
+    setProyectoFiltro(TODOS)
+    setSoloElegidas(false)
+  }
 
   function toggle(id: string) {
     setElegidas((prev) => {
@@ -86,6 +157,8 @@ export default function SugerenciasTareasPage() {
     setMotivos([])
     const r = await importarMut.mutateAsync([...elegidas])
     setElegidas(new Set())
+    // Sin elegidas, "ver sólo las elegidas" dejaría la pantalla en blanco.
+    setSoloElegidas(false)
     setResultado(
       r
         ? `Se trajeron ${r.importadas} tarea(s) al proyecto.` +
@@ -189,6 +262,71 @@ export default function SugerenciasTareasPage() {
             </CardContent>
           </Card>
 
+          {preview.sugerenciasTotal > 0 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/30 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Proyecto de origen</span>
+                <Select
+                  value={proyectoVigente}
+                  onValueChange={(v) => setProyectoFiltro(v ?? TODOS)}
+                >
+                  <SelectTrigger className="h-8 w-[260px]">
+                    <SelectValue>
+                      {proyectoVigente === TODOS
+                        ? "Todos los proyectos"
+                        : preview.proyectosFuente.find((p) => p.id === proyectoVigente)
+                            ?.nombre ?? "Proyecto"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={TODOS}>Todos los proyectos</SelectItem>
+                    {preview.proyectosFuente.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.nombre} ({p.sugerencias})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={soloElegidas}
+                  onChange={(e) => setSoloElegidas(e.target.checked)}
+                  disabled={totalElegidas === 0 && !soloElegidas}
+                />
+                Ver sólo las elegidas ({totalElegidas})
+              </label>
+
+              <span className="text-xs text-muted-foreground">
+                {hayFiltro
+                  ? `Mostrando ${visiblesTotal} de ${preview.sugerenciasTotal}`
+                  : `${preview.sugerenciasTotal} sugerencia${preview.sugerenciasTotal === 1 ? "" : "s"}`}
+              </span>
+
+              {hayFiltro && (
+                <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={limpiarFiltros}>
+                  <X className="h-3.5 w-3.5" />
+                  Limpiar
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* El botón trae todas las elegidas, también las que el filtro esconde. */}
+          {elegidasOcultas > 0 && (
+            <p className="flex gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                Tenés {elegidasOcultas} tarea{elegidasOcultas === 1 ? "" : "s"} elegida
+                {elegidasOcultas === 1 ? "" : "s"} que el filtro no muestra. Al traer entran
+                igual: el botón lleva las {totalElegidas} elegidas.
+              </span>
+            </p>
+          )}
+
           {preview.tiposSinTareas === 0 && (
             <p className="flex gap-2 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
@@ -209,7 +347,18 @@ export default function SugerenciasTareasPage() {
             </p>
           )}
 
-          {preview.grupos.map((g) => {
+          {preview.sugerenciasTotal > 0 && visiblesTotal === 0 && (
+            <p className="flex gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {soloElegidas && totalElegidas === 0
+                  ? "Todavía no elegiste ninguna tarea."
+                  : "Ninguna sugerencia coincide con el filtro."}
+              </span>
+            </p>
+          )}
+
+          {gruposVisibles.map((g) => {
             const ids = idsPorGrupo.get(g.elementoTipoId) ?? []
             const todas = ids.length > 0 && ids.every((id) => elegidas.has(id))
 
@@ -227,7 +376,9 @@ export default function SugerenciasTareasPage() {
                         {g.elementosEnObra}{" "}
                         {g.esSintetico ? "paquete(s) en la obra" : "elemento(s) en la obra"}
                         {" · "}
-                        {g.tareas.length} sugerencia(s)
+                        {hayFiltro && totalPorGrupo.get(g.elementoTipoId) !== g.tareas.length
+                          ? `${g.tareas.length} de ${totalPorGrupo.get(g.elementoTipoId)} sugerencia(s)`
+                          : `${g.tareas.length} sugerencia(s)`}
                       </CardDescription>
                     </div>
                     {esAdmin && (
@@ -288,7 +439,7 @@ export default function SugerenciasTareasPage() {
           })}
 
           {/* Las dos cosas que no son obvias al elegir. */}
-          {preview.grupos.length > 0 && (
+          {gruposVisibles.length > 0 && (
             <p className="flex gap-2 text-xs text-muted-foreground">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>

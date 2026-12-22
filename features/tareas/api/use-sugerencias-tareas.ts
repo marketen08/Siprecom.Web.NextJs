@@ -13,6 +13,8 @@ export interface SugerenciaTarea {
   /** En cuántos proyectos del equipo existe esta misma regla. */
   proyectos: number
   proyectoEjemplo: string | null
+  /** Todos los proyectos donde existe la regla: con esto filtra el selector de proyecto. */
+  proyectoIds: string[]
   /** Trae un override de firmas propio, que pisa la config del proyecto. */
   traeFirmasPropias: boolean
   /** Nombre de su predecesora en el origen; la dependencia viaja sólo si se importa también. */
@@ -36,6 +38,13 @@ export interface TipoSinSugerencias {
   elementosEnObra: number
 }
 
+export interface ProyectoFuenteSugerencias {
+  id: string
+  nombre: string
+  /** Cuántas sugerencias distintas salen de este proyecto. */
+  sugerencias: number
+}
+
 export interface SugerenciasTareasPreview {
   tiposSinTareas: number
   tiposConSugerencias: number
@@ -44,6 +53,8 @@ export interface SugerenciasTareasPreview {
   equipoNombre: string | null
   /** False = se buscó en todos los proyectos, sin acotar por equipo. */
   acotadoPorEquipo: boolean
+  /** Proyectos que aportaron al menos una sugerencia: las opciones del filtro. */
+  proyectosFuente: ProyectoFuenteSugerencias[]
   grupos: SugerenciasTareasGrupo[]
   sinSugerencias: TipoSinSugerencias[]
 }
