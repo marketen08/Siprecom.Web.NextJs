@@ -9,6 +9,11 @@ export interface SugerenciaTarea {
   nivelNombre: string | null
   planillaCodigo: string | null
   planillaNombre: string | null
+  /**
+   * Si la planilla de la tarea está revisada: tiene el tilde y nadie la tocó después.
+   * null = la tarea no tiene planilla.
+   */
+  planillaRevisada: boolean | null
   procedimientoNombre: string | null
   /** En cuántos proyectos del equipo existe esta misma regla. */
   proyectos: number
