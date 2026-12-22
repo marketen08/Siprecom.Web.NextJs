@@ -61,6 +61,7 @@ export default function SugerenciasTareasPage() {
   // cliente evita un round-trip por cada cambio de criterio.
   const [proyectoFiltro, setProyectoFiltro] = useState<string>(TODOS)
   const [soloElegidas, setSoloElegidas] = useState(false)
+  const [soloRevisadas, setSoloRevisadas] = useState(false)
 
   const error = importarMut.error instanceof Error ? importarMut.error.message : null
 
@@ -76,7 +77,7 @@ export default function SugerenciasTareasPage() {
       ? TODOS
       : proyectoFiltro
 
-  const hayFiltro = proyectoVigente !== TODOS || soloElegidas
+  const hayFiltro = proyectoVigente !== TODOS || soloElegidas || soloRevisadas
 
   // Grupos después de los filtros. Un grupo que se queda sin tareas desaparece: una tarjeta de
   // tipo vacía sólo haría ruido.
@@ -89,15 +90,30 @@ export default function SugerenciasTareasPage() {
         tareas: g.tareas.filter(
           (t) =>
             (proyectoVigente === TODOS || t.proyectoIds.includes(proyectoVigente)) &&
-            (!soloElegidas || elegidas.has(t.tareaId)),
+            (!soloElegidas || elegidas.has(t.tareaId)) &&
+          (!soloRevisadas || t.planillaRevisada === true),
         ),
       }))
       .filter((g) => g.tareas.length > 0)
-  }, [preview, hayFiltro, proyectoVigente, soloElegidas, elegidas])
+  }, [preview, hayFiltro, proyectoVigente, soloElegidas, soloRevisadas, elegidas])
 
   const visiblesTotal = useMemo(
     () => gruposVisibles.reduce((n, g) => n + g.tareas.length, 0),
     [gruposVisibles],
+  )
+
+  /**
+   * Cuántas sugerencias tienen la planilla revisada, sobre el total sin filtrar. Va en el
+   * label para que se vea de entrada si el filtro deja algo: en un catálogo que recién se
+   * empieza a revisar, tildarlo vacía la pantalla y conviene saberlo antes.
+   */
+  const totalRevisadas = useMemo(
+    () =>
+      (preview?.grupos ?? []).reduce(
+        (n, g) => n + g.tareas.filter((t) => t.planillaRevisada === true).length,
+        0,
+      ),
+    [preview],
   )
 
   /** Sugerencias por tipo SIN filtrar, para poder mostrar "3 de 7" en el encabezado. */
@@ -128,6 +144,7 @@ export default function SugerenciasTareasPage() {
   function limpiarFiltros() {
     setProyectoFiltro(TODOS)
     setSoloElegidas(false)
+    setSoloRevisadas(false)
   }
 
   function toggle(id: string) {
@@ -300,6 +317,21 @@ export default function SugerenciasTareasPage() {
                 Ver sólo las elegidas ({totalElegidas})
               </label>
 
+              {/*
+                Mismo criterio que el filtro "Revisadas" del catálogo de planillas: con tilde
+                y sin cambios después. Deja fuera las tareas sin planilla, que no están sin
+                revisar sino que no tienen nada que revisar.
+              */}
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={soloRevisadas}
+                  onChange={(e) => setSoloRevisadas(e.target.checked)}
+                />
+                Sólo con planilla revisada ({totalRevisadas})
+              </label>
+
               <span className="text-xs text-muted-foreground">
                 {hayFiltro
                   ? `Mostrando ${visiblesTotal} de ${preview.sugerenciasTotal}`
@@ -353,7 +385,9 @@ export default function SugerenciasTareasPage() {
               <span>
                 {soloElegidas && totalElegidas === 0
                   ? "Todavía no elegiste ninguna tarea."
-                  : "Ninguna sugerencia coincide con el filtro."}
+                  : soloRevisadas && totalRevisadas === 0
+                    ? "Ninguna de las planillas de estas sugerencias está marcada como revisada."
+                    : "Ninguna sugerencia coincide con el filtro."}
               </span>
             </p>
           )}
@@ -402,16 +436,27 @@ export default function SugerenciasTareasPage() {
                         />
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-gray-900">{t.nombre}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {[
-                              t.nivelNombre,
-                              t.planillaCodigo
-                                ? `Planilla ${t.planillaCodigo}`
-                                : "Sin planilla",
-                              t.procedimientoNombre,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
+                          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                            <span>
+                              {[
+                                t.nivelNombre,
+                                t.planillaCodigo
+                                  ? `Planilla ${t.planillaCodigo}`
+                                  : "Sin planilla",
+                                t.procedimientoNombre,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                            {t.planillaRevisada === true && (
+                              <span
+                                className="inline-flex items-center gap-1 text-emerald-700"
+                                title="La planilla tiene el tilde de revisada y no se modificó después"
+                              >
+                                <CheckCircle2 className="h-3 w-3" />
+                                revisada
+                              </span>
+                            )}
                           </p>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                             <span>
